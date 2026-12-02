@@ -1,0 +1,2342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EPRA Coal Section Geodatabase — Regulatory &amp; Compliance GIS</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="epra_coal_styles.css">
+</head>
+<body>
+
+    <header>
+        <div class="brand" id="brandHome">
+            <h1>EPRA Coal Section Geodatabase Portal</h1>
+            <p>Energy &amp; Petroleum Regulatory Authority &middot; Upstream, Mid/Downstream, Licensing &amp; Enforcement GIS (EPSG:32737 / 4326)</p>
+        </div>
+
+        <nav class="primary-nav" aria-label="EPRA Coal Navigation">
+            <button type="button" class="nav-tab active" data-target="overview">Overview</button>
+            <button type="button" class="nav-tab" data-target="map">
+                <span class="tab-dot" style="background:#f59e0b;"></span>GIS Map
+            </button>
+            <button type="button" class="nav-tab" data-target="upstream">
+                <span class="tab-dot" style="background:#10b981;"></span>Upstream Coal
+            </button>
+            <button type="button" class="nav-tab" data-target="downstream">
+                <span class="tab-dot" style="background:#3b82f6;"></span>Mid &amp; Downstream
+            </button>
+            <button type="button" class="nav-tab" data-target="licensing">
+                <span class="tab-dot" style="background:#8b5cf6;"></span>Entities, Licences &amp; Royalties
+            </button>
+            <button type="button" class="nav-tab" data-target="compliance">
+                <span class="tab-dot" style="background:#ef4444;"></span>Monitoring, Incidents &amp; Enforcement
+            </button>
+            <button type="button" class="nav-tab" data-target="report">
+                <span class="tab-dot" style="background:#14b8a6;"></span>EPRA Brief
+            </button>
+        </nav>
+    </header>
+
+    <main class="container">
+
+        <!-- ==================== 1. OVERVIEW ==================== -->
+        <section id="view-overview">
+            <div class="hero-card">
+                <div>
+                    <h2>EPRA Coal Section — Integrated Geodatabase &amp; Inspection Command</h2>
+                    <p id="heroCatalogSummary">
+                        Synchronizing dynamically with <strong>epra_coal_gdb</strong> (PostGIS Feature Layers, Regulatory Tables &amp; Coded Value Domains). Track reserves, borehole quality, licences, royalties, transport orders, environmental monitoring, incidents, and enforcement actions.
+                    </p>
+                </div>
+                <div class="hero-actions">
+                    <button type="button" class="btn btn-amber" onclick="openModal('complianceModal')">+ Log Compliance Inspection</button>
+                    <button type="button" class="btn btn-red" onclick="openModal('incidentModal')">+ Report Incident</button>
+                    <button type="button" class="btn btn-primary" onclick="openModal('importModal')">+ Log Coal Import</button>
+                    <button type="button" class="btn btn-outline" onclick="openModal('userFacilityModal')">+ Add User Facility</button>
+                    <button type="button" class="btn btn-blue" onclick="openModal('uploadModal')">&#8679; Upload Dataset (GeoJSON / CSV)</button>
+                </div>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Estimated Coal Reserves</div>
+                    <div class="kpi-value" id="kpiReserves">&mdash;</div>
+                    <div class="kpi-sub" id="kpiReservesSub">Coal_Deposits &middot; Boreholes</div>
+                </div>
+                <div class="kpi-card blue">
+                    <div class="kpi-label">Licensed Coal Entities</div>
+                    <div class="kpi-value" id="kpiEntities">&mdash;</div>
+                    <div class="kpi-sub" id="kpiEntitiesSub">Coal_Entities &middot; Active Permits</div>
+                </div>
+                <div class="kpi-card amber">
+                    <div class="kpi-label">Royalties &amp; Taxes Paid</div>
+                    <div class="kpi-value" id="kpiRoyalties">&mdash;</div>
+                    <div class="kpi-sub" id="kpiRoyaltiesSub">Royalty_and_Tax_Payments (Ksh)</div>
+                </div>
+                <div class="kpi-card red">
+                    <div class="kpi-label">Open Incidents &amp; Enforcement</div>
+                    <div class="kpi-value" id="kpiAlerts">&mdash;</div>
+                    <div class="kpi-sub" id="kpiAlertsSub">Coal_Incidents_Reporting &middot; Enforcement</div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="panel-head"><h3>Estimated Reserves by Coal Deposit (Million Tons)</h3></div>
+                    <div class="chart-container"><canvas id="reservesChart"></canvas></div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head"><h3>Coal User Facilities — Capacity vs. Consumption (t/yr)</h3></div>
+                    <div class="chart-container"><canvas id="facilityChart"></canvas></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. GIS MAP ==================== -->
+        <section id="view-map" class="view-hidden">
+            <div class="panel-head">
+                <h3>EPRA Coal Section Spatial Map (Native EPSG:32737 UTM 37S &rarr; Web Mercator / WGS84)</h3>
+                <div class="filter-row">
+                    <select id="epraBasemapSelect" title="Switch Basemap">
+                        <option value="osm-standard" selected>Basemap: OpenStreetMap</option>
+                        <option value="esri-satellite">Basemap: Esri Satellite</option>
+                        <option value="esri-topo">Basemap: Esri Topographic</option>
+                        <option value="carto-positron">Basemap: Carto Light</option>
+                        <option value="carto-dark">Basemap: Carto Dark</option>
+                        <option value="none">Basemap: None (Blank)</option>
+                    </select>
+                    <button type="button" class="btn btn-outline" id="zoomKenyaBtn">Reset Extent</button>
+                    <button type="button" class="btn btn-outline" id="resetSidebarBtn">Reset Layers</button>
+                    <button type="button" class="btn btn-outline" id="syncCatalogBtn" title="Re-query PostGIS for active feature layers">&#8635; Sync DB Layers</button>
+                    <button type="button" class="btn btn-blue" onclick="openModal('uploadModal')">&#8679; Upload Layer</button>
+                </div>
+            </div>
+
+            <div class="map-stage">
+                <div class="map-box">
+                    <div id="epraMap"></div>
+
+                    <!-- Floating Web GIS Status HUD -->
+                    <div class="hud-panel" id="mapHudPanel">
+                        <h4>
+                            <span>EPRA Web GIS</span>
+                            <span id="hudStatusBadge" class="badge badge-conn">Connecting&hellip;</span>
+                        </h4>
+                        <div class="hud-section">
+                            <div class="hud-row">
+                                <span class="name">Active Layers</span>
+                                <span class="count" id="hudLayerCount">0</span>
+                            </div>
+                            <div class="hud-row">
+                                <span class="name">Mapped Features</span>
+                                <span class="count" id="hudFeatureCount">0</span>
+                            </div>
+                        </div>
+                        <div class="hud-section">
+                            <span class="muted" id="hudSyncInfo">Checking PostGIS API&hellip;</span>
+                        </div>
+                    </div>
+                </div>
+
+                <aside class="map-sidebar" id="dynamicMapSidebar">
+                    <div class="muted">Discovering active PostGIS feature layers...</div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ==================== 3. UPSTREAM COAL ==================== -->
+        <section id="view-upstream" class="view-hidden">
+            <div class="upstream-summary-bar">
+                <div class="upstream-stat-pill">
+                    <span class="pill-label">Coal Blocks</span>
+                    <span class="pill-val" id="upStatBlocks">0</span>
+                </div>
+                <div class="upstream-stat-pill green">
+                    <span class="pill-label">Coal Deposits</span>
+                    <span class="pill-val" id="upStatDeposits">0</span>
+                </div>
+                <div class="upstream-stat-pill amber">
+                    <span class="pill-label">Coal Mines</span>
+                    <span class="pill-val" id="upStatMines">0</span>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>Coal_Blocks (Concession &amp; Exploration Blocks)</h3>
+                        <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_blocks')">&#8679; Upload Blocks</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="blocksTable">
+                            <thead>
+                                <tr>
+                                    <th>Block_ID</th><th>Block_Name</th><th>Basin</th><th>County</th>
+                                    <th>Area (km&sup2;)</th><th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>Coal_Mines (Active &amp; Planned Mine Sites)</h3>
+                        <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_mines')">&#8679; Upload Mines</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="minesTable">
+                            <thead>
+                                <tr>
+                                    <th>Mine_ID</th><th>Mine_Name</th><th>Block_ID</th><th>Method</th>
+                                    <th>Prod. (t/yr)</th><th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>Coal_Deposits (Delineated Coal Reserves &mdash; Upstream_Coal)</h3>
+                    <div class="panel-head-actions">
+                        <select id="filterDevStatus">
+                            <option value="all">All Development Statuses</option>
+                            <option value="Explored">Explored</option>
+                            <option value="Developed">Developed</option>
+                            <option value="Producing">Producing</option>
+                        </select>
+                        <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_deposits')">&#8679; Upload Deposits</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table id="depositsTable">
+                        <thead>
+                            <tr>
+                                <th>Deposit_ID</th><th>Deposit_Name</th><th>Block_ID</th><th>Coal_Type</th>
+                                <th>Reserves (t)</th><th>Depth (m)</th><th>Quality_Grade</th>
+                                <th>Mining_Method</th><th>Development_Status</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>Coal_Quality (Proximate Analysis)</h3>
+                        <div class="panel-head-actions">
+                            <button type="button" class="btn btn-outline" onclick="openUploadFor('boreholes')">&#8679; Upload Boreholes</button>
+                            <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_quality')">&#8679; Upload Quality</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="qualityTable">
+                            <thead>
+                                <tr><th>Quality_ID</th><th>Block_ID</th><th>Well_ID</th><th>Ash %</th><th>Sulfur %</th><th>Moisture %</th><th>Calorific (kcal/kg)</th><th>Date</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>Reclamation_Plans &amp; Bonds</h3>
+                        <button type="button" class="btn btn-outline" onclick="openUploadFor('reclamation_plans')">&#8679; Upload Reclamation</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="reclamationTable">
+                            <thead>
+                                <tr><th>Reclamation_ID</th><th>Site_ID</th><th>Plan_Status</th><th>Bond (Ksh)</th><th>Bond_Held_By</th><th>Completion</th><th>Post Land Use</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 4. MID & DOWNSTREAM (STATUTORY CATEGORIES a–h) ==================== -->
+        <section id="view-downstream" class="view-hidden">
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>(a) Coal Importers &amp; Suppliers</h3>
+                        <div class="filter-row">
+                            <button type="button" class="btn btn-primary" onclick="openModal('importModal')">+ Log Coal Import</button>
+                            <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_importers')">&#8679; Upload</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="importsTable">
+                            <thead>
+                                <tr><th>Import_ID</th><th>Origin</th><th>Port_of_Entry</th><th>Qty (t)</th><th>Mode</th><th>Dest. Facility</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>(b) Transporters &amp; Transportation Routes</h3>
+                        <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_transportation_routes')">&#8679; Upload Routes</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="routesMidTable">
+                            <thead>
+                                <tr><th>Route_ID</th><th>Route_Name</th><th>Origin &rarr; Dest.</th><th>Mode</th><th>Dist (km)</th><th>Volume (t/yr)</th><th>Status</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>(c) Coal Storage Facilities &amp; Capacities</h3>
+                        <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_storage_facilities')">&#8679; Upload Storage</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="storageMidTable">
+                            <thead>
+                                <tr><th>Storage_ID</th><th>Entity_Name</th><th>Type</th><th>Capacity (t)</th><th>Inventory (t)</th><th>Dust/Fire Sys</th><th>Status</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>(d) Processing &amp; Value Addition Facilities</h3>
+                        <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_processing_facilities')">&#8679; Upload Processing</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="processingMidTable">
+                            <thead>
+                                <tr><th>Processing_ID</th><th>Facility_Name</th><th>Operator</th><th>Process_Type</th><th>Capacity (t/yr)</th><th>Status</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>(e) Coal Utilisation Facilities &amp; Installed Capacities</h3>
+                    <div class="filter-row">
+                        <select id="filterUserFacType">
+                            <option value="all">All Facility Types</option>
+                            <option value="Cement">Cement (CM_001)</option>
+                            <option value="Steel">Steel (ST_001)</option>
+                            <option value="Ceramics">Ceramics (CR_001)</option>
+                            <option value="Electricity">Electricity (010_EL)</option>
+                            <option value="Glass">Glass (GL_0G1)</option>
+                            <option value="Salt">Salt (CH_0SA2)</option>
+                            <option value="Lime">Lime (CH_0L3)</option>
+                        </select>
+                        <button type="button" class="btn btn-primary" onclick="openModal('userFacilityModal')">+ Add User Facility</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table id="userFacsTable">
+                        <thead>
+                            <tr>
+                                <th>Facility_ID</th><th>Facility_Name</th><th>Type</th><th>Capacity (t/yr)</th>
+                                <th>Consumption (t/yr)</th><th>Fuel_Mix</th><th>Emission_Control</th><th>Last_Inspection_Date</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>(f) Coal Quantities Received &amp; Consumed</h3>
+                        <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_quantities_ledger')">&#8679; Upload Ledger</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="quantitiesLedgerTable">
+                            <thead>
+                                <tr><th>Period</th><th>Facility / Storage</th><th>Opening (t)</th><th>Received (t)</th><th>Consumed (t)</th><th>Closing (t)</th><th>Status</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>(g) Coal Quality &amp; Characteristics &middot; (h) OHS Performance</h3>
+                        <div class="filter-row">
+                            <button type="button" class="btn btn-outline" onclick="openUploadFor('ohs_performance_incidents')">&#8679; Upload OHS</button>
+                            <button type="button" class="btn btn-amber" onclick="switchTab('compliance')">View Env. &amp; Incidents &rarr;</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="ohsMidTable">
+                            <thead>
+                                <tr><th>OHS_ID</th><th>Asset_Type</th><th>Asset_ID</th><th>Record_Type</th><th>LTIs / Fat.</th><th>PPE %</th><th>Status</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><h3>Transport_Orders (Carriers &amp; Trucks)</h3></div>
+                <div class="table-wrap">
+                    <table id="transportTable">
+                        <thead>
+                            <tr><th>Order_Number</th><th>Source</th><th>Destination</th><th>Product_Type</th><th>Volume (t)</th><th>Status</th><th>Priority</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 5. ENTITIES, LICENCES & ROYALTIES ==================== -->
+        <section id="view-licensing" class="view-hidden">
+            <div class="panel">
+                <div class="panel-head"><h3>Coal_Entities &amp; Mid_Downstream_Coal_LicencesandPermits</h3></div>
+                <div class="table-wrap">
+                    <table id="licencesTable">
+                        <thead>
+                            <tr><th>Permit_ID</th><th>Entity_ID</th><th>Permit_Type</th><th>Associated_Asset</th><th>Issue_Date</th><th>Expiry_Date</th><th>Status</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head"><h3>Royalty_and_Tax_Payments (Ksh)</h3></div>
+                <div class="table-wrap">
+                    <table id="royaltiesTable">
+                        <thead>
+                            <tr><th>Payment_ID</th><th>Entity_ID</th><th>Payment_Type</th><th>Amount_Due (Ksh)</th><th>Amount_Paid (Ksh)</th><th>Due_Date</th><th>Payment_Status</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 6. MONITORING, INCIDENTS & ENFORCEMENT ==================== -->
+        <section id="view-compliance" class="view-hidden">
+            <div class="panel">
+                <div class="panel-head">
+                    <h3>Environmental_Compliance_in_Coal_Operations</h3>
+                    <button type="button" class="btn btn-amber" onclick="openModal('complianceModal')">+ Log Compliance Inspection</button>
+                </div>
+                <div class="table-wrap">
+                    <table id="complianceTable">
+                        <thead>
+                            <tr><th>Compliance_ID</th><th>Site_ID</th><th>Parameter</th><th>Actual_Value</th><th>Regulatory_Limit</th><th>Inspection_Date</th><th>Compliance_Status</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3>Coal_Incidents_Reporting</h3>
+                        <button type="button" class="btn btn-red" onclick="openModal('incidentModal')">+ Report Incident</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table id="incidentsTable">
+                            <thead>
+                                <tr><th>Incident_ID</th><th>Asset</th><th>Incident_Type</th><th>Date</th><th>Severity</th><th>Injuries/Fat.</th><th>Status</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head"><h3>Coal_Enforcement Actions</h3></div>
+                    <div class="table-wrap">
+                        <table id="enforcementTable">
+                            <thead>
+                                <tr><th>Action_ID</th><th>Incident_ID</th><th>Action_Type</th><th>Action_Date</th><th>Fine (Ksh)</th><th>Deadline</th><th>Status</th></tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 7. EPRA BRIEF REPORT ==================== -->
+        <section id="view-report" class="view-hidden">
+            <div class="panel-head no-print">
+                <h3>EPRA Coal Section — Regulatory Synthesis Brief</h3>
+                <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
+            </div>
+            <div class="panel" id="reportBody"></div>
+        </section>
+    </main>
+
+    <!-- ==================== MODAL: LOG COMPLIANCE INSPECTION ==================== -->
+    <div class="modal-backdrop" id="complianceModal">
+        <div class="modal-card">
+            <h3>Log Environmental_Compliance_in_Coal_Operations</h3>
+            <form id="complianceForm">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label>Site_ID</label>
+                        <input type="text" id="cmpSiteId" placeholder="e.g. SITE-01" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Parameter (ParameterDomain)</label>
+                        <select id="cmpParam">
+                            <option value="Air Quality (PM2.5)">Air Quality (PM2.5, NOx, SOx)</option>
+                            <option value="Water Quality (pH/PAHs)">Water Quality (pH, PAHs, BTEX)</option>
+                            <option value="Soil Quality (BTEX)">Soil Quality (BTEX)</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Actual Value</label>
+                        <input type="number" step="0.01" id="cmpActual" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Regulatory Limit</label>
+                        <input type="number" step="0.01" id="cmpLimit" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Compliance_Status (ComplianceStatusDomain)</label>
+                        <select id="cmpStatus">
+                            <option value="Good Standing">Good Standing (Compliant)</option>
+                            <option value="Under Review">Under Review</option>
+                            <option value="Suspended">Suspended (Non-operational)</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Inspection_Date</label>
+                        <input type="date" id="cmpDate" required />
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('complianceModal')">Cancel</button>
+                    <button type="submit" class="btn btn-amber">Save Inspection</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: REPORT COAL INCIDENT ==================== -->
+    <div class="modal-backdrop" id="incidentModal">
+        <div class="modal-card">
+            <h3>Report Incident (Coal_Incidents_Reporting)</h3>
+            <form id="incidentForm">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label>Site_ID / Facility_ID</label>
+                        <input type="text" id="incAsset" placeholder="e.g. SITE-01 or FAC-01" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Incident_Type (IncidentTypeDomain)</label>
+                        <select id="incType">
+                            <option value="Spill">Spill (Spillages)</option>
+                            <option value="Emission Breach">Emission Breach</option>
+                            <option value="Safety Violation">Safety Violation</option>
+                            <option value="Unreported_Activity">Unreported Activity</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Severity (SeverityDomain)</label>
+                        <select id="incSeverity">
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Status (IncidentStatusDomain)</label>
+                        <select id="incStatus">
+                            <option value="Reported">Reported</option>
+                            <option value="Under Investigation">Under Investigation</option>
+                            <option value="Resolved">Resolved</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Injuries</label>
+                        <input type="number" id="incInjuries" value="0" min="0" />
+                    </div>
+                    <div class="form-field">
+                        <label>Fatalities</label>
+                        <input type="number" id="incFatalities" value="0" min="0" />
+                    </div>
+                    <div class="form-field full">
+                        <label>Description</label>
+                        <textarea id="incDesc" rows="3" placeholder="Incident summary and immediate mitigation..." required></textarea>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('incidentModal')">Cancel</button>
+                    <button type="submit" class="btn btn-red">Submit Incident</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: LOG COAL IMPORT ==================== -->
+    <div class="modal-backdrop" id="importModal">
+        <div class="modal-card">
+            <h3>Log Coal Import (Coal_Imports)</h3>
+            <form id="importForm">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label>Import_ID</label>
+                        <input type="text" id="impId" placeholder="e.g. IMP-26-03" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Country_Of_Origin (Country Domain)</label>
+                        <select id="impCountry" required>
+                            <option value="South Africa">South Africa (1)</option>
+                            <option value="Tanzania">Tanzania (2)</option>
+                            <option value="Kenya">Kenya (3)</option>
+                            <option value="Mozambique">Mozambique (4)</option>
+                            <option value="USA">USA (5)</option>
+                            <option value="Others">Others (6)</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Port_of_Entry</label>
+                        <input type="text" id="impPort" value="Port of Mombasa" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Quantity_tons</label>
+                        <input type="number" step="0.01" min="0" id="impQty" placeholder="e.g. 85000" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Transport_Mode</label>
+                        <select id="impMode" required>
+                            <option value="Shipping">Shipping</option>
+                            <option value="Rail">Rail</option>
+                            <option value="Truck">Truck</option>
+                            <option value="Multimodal">Multimodal</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Destination_Facility_ID</label>
+                        <input type="text" id="impDestFac" placeholder="e.g. FAC-01" required />
+                    </div>
+                    <div class="form-field full">
+                        <label>Entity_ID (Importer)</label>
+                        <input type="text" id="impEntityId" placeholder="e.g. ENT-02" required />
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('importModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Coal Import</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ADD COAL USER FACILITY ==================== -->
+    <div class="modal-backdrop" id="userFacilityModal">
+        <div class="modal-card">
+            <h3>Add Coal User Facility (Coal_User_Facilities)</h3>
+            <form id="userFacilityForm">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label>Facility_ID</label>
+                        <input type="text" id="ufId" placeholder="e.g. FAC-04" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Facility_Name</label>
+                        <input type="text" id="ufName" placeholder="e.g. Nakuru Ceramics Plant" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Facility_Type (Coal_FacilityTypeDomain)</label>
+                        <select id="ufType" required>
+                            <option value="Cement">Cement</option>
+                            <option value="Ceramics">Ceramics</option>
+                            <option value="Steel">Steel</option>
+                            <option value="Cement&Electricity">Cement&amp;Electricity</option>
+                            <option value="Steel/Electricity">Steel/Electricity</option>
+                            <option value="Glass">Glass</option>
+                            <option value="Sodium Silicate">Sodium Silicate</option>
+                            <option value="Salt">Salt</option>
+                            <option value="Lime">Lime</option>
+                            <option value="Electricity">Electricity</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label>Entity_ID (Operator)</label>
+                        <input type="text" id="ufEntityId" placeholder="e.g. ENT-04" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Capacity_tons_per_Year</label>
+                        <input type="number" step="0.01" min="0" id="ufCapacity" placeholder="e.g. 120000" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Coal_Consumption_tons_per_year</label>
+                        <input type="number" step="0.01" min="0" id="ufConsumption" placeholder="e.g. 85000" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Fuel_Mix</label>
+                        <input type="text" id="ufFuelMix" placeholder="e.g. 75% Coal / 25% Biomass" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Coal_Technology</label>
+                        <input type="text" id="ufTech" placeholder="e.g. Rotary Kiln / Tunnel Kiln" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Emission_Control</label>
+                        <input type="text" id="ufEmission" placeholder="e.g. Baghouse Filters / ESP" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Last_Inspection_Date</label>
+                        <input type="date" id="ufInspDate" />
+                    </div>
+                    <div class="form-field">
+                        <label>Latitude (WGS84)</label>
+                        <input type="number" step="0.0001" id="ufLat" placeholder="e.g. -1.2864" required />
+                    </div>
+                    <div class="form-field">
+                        <label>Longitude (WGS84)</label>
+                        <input type="number" step="0.0001" id="ufLon" placeholder="e.g. 36.8172" required />
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('userFacilityModal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save User Facility</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: UPLOAD DATASET (GEOJSON / CSV) ==================== -->
+    <div class="modal-backdrop" id="uploadModal">
+        <div class="modal-card">
+            <h3>Upload EPRA Geodatabase Layer or Table (.geojson, .json, .csv)</h3>
+            <form id="uploadForm">
+                <div class="form-grid">
+                    <div class="form-field full">
+                        <label>Target EPRA Feature Class / Table</label>
+                        <select id="uploadTarget"></select>
+                    </div>
+                    <div class="form-field full">
+                        <label>Select File (.geojson, .json, .csv)</label>
+                        <input type="file" id="uploadFile" accept=".geojson,.json,.csv" required />
+                    </div>
+                    <div class="form-field full" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:7px; padding:10px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <span id="uploadPreview" style="font-size:0.78rem; color:#475569;">Select a GeoJSON or CSV file to preview records.</span>
+                            <button type="button" class="btn btn-outline" id="dlTemplateBtn" style="padding:4px 9px; font-size:0.74rem;">&#8681; Sample CSV</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" onclick="closeModal('uploadModal')">Cancel</button>
+                    <button type="submit" class="btn btn-blue">Import Dataset</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="status-toast" id="statusToast"></div>
+
+    <script>
+window.addEventListener('error', (e) => {
+    console.error('EPRA runtime error:', e.error || e.message);
+    const t = document.getElementById('statusToast');
+    if (t) {
+        t.textContent = 'Application error — check browser console.';
+        t.style.background = '#991b1b';
+        t.style.display = 'block';
+        setTimeout(() => { t.style.display = 'none'; }, 5000);
+    }
+});
+        // Resolve backend API origin even when HTML is opened via file:// or a static preview port
+        const urlParams = new URLSearchParams(window.location.search);
+        const isLocalAltPort = ['localhost', '127.0.0.1'].includes(window.location.hostname) && window.location.port !== '8090';
+        const API_BASE = urlParams.get('api')
+            || ((window.location.protocol === 'file:' || isLocalAltPort) ? 'http://localhost:8090' : window.location.origin);
+
+        // Live workspace state synchronized directly with PostgreSQL / PostGIS
+        const DB = {
+            blocks: [],
+            deposits: [],
+            mines: [],
+            boreholes: [],
+            truckDrivers: [],
+            storage: [],
+            userFacs: [],
+            wasteFacs: [],
+            ports: [],
+            envMon: [],
+            compliance: [],
+            incidents: [],
+            enforcement: [],
+            entities: [],
+            licences: [],
+            imports: [],
+            transportOrders: [],
+            coalQuality: [],
+            royalties: [],
+            reclamation: []
+        };
+
+        let epraMap = null, mapReady = false, reservesChart = null, facilityChart = null;
+        const fmt = n => Number(n || 0).toLocaleString('en-US');
+
+        function escapeHTML(s) {
+            return String(s ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function titleCase(key) {
+            return String(key).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        }
+
+        /* ================= INLINE SVG ICON SYSTEM ================= */
+        const EPRA_ICONS = {
+            factory:    '<svg viewBox="0 0 24 24"><path d="M2 20V9l6 4V9l6 4V4h8v16H2zm14-12v2h2V8h-2zm0 4v2h2v-2h-2z"/></svg>',
+            blocks:     '<svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6zm6-.7v12.4l6 3V8.3l-6-3z"/></svg>',
+            mine:       '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.7-3.7a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.7 3.7z"/></svg>',
+            well:       '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="3.8"/></svg>',
+            storage:    '<svg viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.5 8 12 11.7 5.5 8 12 4.3zM5 9.8l6 3.4v6.5l-6-3.4V9.8zm14 6.5l-6 3.4v-6.5l6-3.4v6.5z"/></svg>',
+            waste:      '<svg viewBox="0 0 24 24"><path d="M7 4V2h10v2h5v2h-2l-1.2 14.2A2 2 0 0 1 16.8 22H7.2a2 2 0 0 1-2-1.8L4 6H2V4h5zm2 4v10h2V8H9zm4 0v10h2V8h-2z"/></svg>',
+            truck:      '<svg viewBox="0 0 24 24"><path d="M1 4h14v11H1V4zm15 4h4l3 4v3h-7V8zM5.5 19a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5zm13 0a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>',
+            route:      '<svg viewBox="0 0 24 24"><path d="M4 18a3 3 0 1 1 2.8-4h3.4l2.8-5.6A3 3 0 1 1 16 10a3 3 0 0 1-1.2-.3L12 15.3A2 2 0 0 1 10.2 16H6.8A3 3 0 0 1 4 18z"/></svg>',
+            port:       '<svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 1 5.8V11h4v2h-4v6.9A6 6 0 0 0 18 14h2a8 8 0 0 1-16 0h2a6 6 0 0 0 5 5.9V13H7v-2h4V7.8A3 3 0 0 1 12 2z"/></svg>',
+            incident:   '<svg viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2V9h2v4z"/></svg>',
+            enforce:    '<svg viewBox="0 0 24 24"><path d="M12 3L4 7v2h16V7l-8-4zm-6 8l-3 6h6l-3-6zm12 0l-3 6h6l-3-6zM11 9v10H6v2h12v-2h-5V9h-2z"/></svg>',
+            env:        '<svg viewBox="0 0 24 24"><path d="M17 8C8 10 5.9 16.17 3.82 21.34L5.71 22l1-2.3A4.49 4.49 0 0 0 8 20c4 0 12-3 12-13 0-1.5-.2-3-.5-4-1.5 1-3.5 2-2.5 5z"/></svg>',
+            infra:      '<svg viewBox="0 0 24 24"><path d="M3 21h18v-2H3v2zm2-4h4V7H5v10zm5 0h4V3h-4v14zm5 0h4v-7h-4v7z"/></svg>',
+            shield:     '<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5.5-3.8 10-8 11-4.2-1-8-5.5-8-11V6l8-4z"/></svg>',
+            point:      '<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>',
+            polygon:    '<svg viewBox="0 0 24 24"><path d="M4 5l8-3 8 4-2 13-9 3-6-6L4 5z"/></svg>'
+        };
+
+        function getLayerIcon(fc) {
+            const key = `${fc.pg_table || ''} ${fc.name || ''}`.toLowerCase();
+            if (key.includes('user') || key.includes('processing') || key.includes('utilis')) return EPRA_ICONS.factory;
+            if (key.includes('mine')) return EPRA_ICONS.mine;
+            if (key.includes('deposit')) return EPRA_ICONS.polygon;
+            if (key.includes('block')) return EPRA_ICONS.blocks;
+            if (key.includes('borehole') || key.includes('well')) return EPRA_ICONS.well;
+            if (key.includes('waste')) return EPRA_ICONS.waste;
+            if (key.includes('storage') || key.includes('depot')) return EPRA_ICONS.storage;
+            if (key.includes('truck') || key.includes('driver')) return EPRA_ICONS.truck;
+            if (key.includes('route') || key.includes('transport')) return EPRA_ICONS.route;
+            if (key.includes('port')) return EPRA_ICONS.port;
+            if (key.includes('incident')) return EPRA_ICONS.incident;
+            if (key.includes('enforce')) return EPRA_ICONS.enforce;
+            if (key.includes('env') || key.includes('monitor') || key.includes('reclam')) return EPRA_ICONS.env;
+            if (fc.geom_type === 'Polygon' || fc.geom_type === 'MultiPolygon') return EPRA_ICONS.polygon;
+            if (fc.geom_type === 'Polyline' || fc.geom_type === 'LineString' || fc.geom_type === 'MultiLineString') return EPRA_ICONS.route;
+            return EPRA_ICONS.point;
+        }
+
+        function getGroupIcon(dsName) {
+            const key = String(dsName || '').toLowerCase();
+            if (key.includes('upstream') || key.includes('prod')) return EPRA_ICONS.factory;
+            if (key.includes('infra') || key.includes('mid') || key.includes('down')) return EPRA_ICONS.infra;
+            if (key.includes('logist') || key.includes('trans')) return EPRA_ICONS.truck;
+            if (key.includes('comp') || key.includes('enf') || key.includes('inc')) return EPRA_ICONS.shield;
+            if (key.includes('env')) return EPRA_ICONS.env;
+            return EPRA_ICONS.blocks;
+        }
+
+        function updateMapHud(state, statusText, syncText) {
+            const badge = document.getElementById('hudStatusBadge');
+            const layerCnt = document.getElementById('hudLayerCount');
+            const featCnt = document.getElementById('hudFeatureCount');
+            const syncEl = document.getElementById('hudSyncInfo');
+
+            if (badge && state) {
+                badge.className = 'badge ' + (state === 'ok' ? 'badge-ok' : state === 'err' ? 'badge-err' : 'badge-conn');
+                badge.textContent = statusText;
+            }
+            if (layerCnt && featCnt) {
+                let visibleLayers = 0;
+                let totalFeatures = 0;
+                EPRA_CATALOG.feature_classes.forEach(fc => {
+                    const cb = document.querySelector(`.dyn-layer-cb[data-pg="${fc.pg_table}"]`);
+                    const isChecked = cb ? cb.checked : true;
+                    if (isChecked) {
+                        visibleLayers++;
+                        const dbKey = PG_TO_DB_KEY[fc.pg_table] || fc.pg_table;
+                        totalFeatures += (DB[dbKey] || []).length;
+                    }
+                });
+                layerCnt.textContent = `${visibleLayers} / ${EPRA_CATALOG.feature_classes.length}`;
+                featCnt.textContent = totalFeatures.toLocaleString();
+            }
+            if (syncEl && syncText) {
+                syncEl.textContent = syncText;
+            }
+        }
+
+        function showToast(msg, isError = false) {
+            const el = document.getElementById('statusToast');
+            el.textContent = msg;
+            el.style.background = isError ? '#991b1b' : '#002266';
+            el.style.display = 'block';
+            setTimeout(() => { el.style.display = 'none'; }, isError ? 5500 : 3200);
+        }
+
+        // Strict PostgreSQL persistence helper
+        async function postToPostgres(endpoint, payload, submitBtn) {
+            const origText = submitBtn ? submitBtn.textContent : '';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Saving to PostgreSQL...';
+            }
+            try {
+                const resp = await fetch(`${API_BASE}${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const rawText = await resp.text();
+                let data = {};
+                try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+
+                if (!resp.ok) {
+                    throw new Error(data.error || data.detail || data.message || `HTTP ${resp.status}: ${rawText || resp.statusText}`);
+                }
+                return data;
+            } catch (err) {
+                if (err instanceof TypeError) {
+                    throw new Error(`Cannot connect to PostgreSQL API at ${API_BASE}. Start the backend server first.`);
+                }
+                throw err;
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = origText;
+                }
+            }
+        }
+
+        function switchTab(target) {
+            document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.target === target));
+            document.querySelectorAll('main > section').forEach(s => s.classList.toggle('view-hidden', s.id !== `view-${target}`));
+            if (target === 'map') initOrRefreshMap();
+            if (target === 'report') renderReport();
+        }
+
+        document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.target)));
+        document.getElementById('brandHome').addEventListener('click', () => switchTab('overview'));
+
+        function renderOverview() {
+            const totRes = DB.deposits.reduce((s, d) => s + Number(d.estimated_reserves_tons || 0), 0);
+            const totRoy = DB.royalties.reduce((s, r) => s + Number(r.amount_paid_ksh || 0), 0);
+            const openInc = DB.incidents.filter(i => i.status !== 'Resolved').length;
+
+            document.getElementById('kpiReserves').textContent = `${(totRes / 1e6).toFixed(1)}M t`;
+            document.getElementById('kpiReservesSub').textContent = `${DB.blocks.length} Blocks · ${DB.deposits.length} Deposits · ${DB.mines.length} Mines · ${DB.boreholes.length} Boreholes`;
+
+            document.getElementById('kpiEntities').textContent = String(DB.entities.length);
+            document.getElementById('kpiEntitiesSub').textContent = `${DB.licences.length} active licences/permits`;
+
+            document.getElementById('kpiRoyalties').textContent = `Ksh ${(totRoy / 1e6).toFixed(1)}M`;
+            document.getElementById('kpiRoyaltiesSub').textContent = `${DB.royalties.filter(r => r.payment_status === 'Overdue').length} overdue payment(s)`;
+
+            document.getElementById('kpiAlerts').textContent = String(openInc + DB.enforcement.length);
+            document.getElementById('kpiAlertsSub').textContent = `${openInc} open incident(s) · ${DB.enforcement.length} enforcement action(s)`;
+
+            const ctx1 = document.getElementById('reservesChart').getContext('2d');
+            reservesChart?.destroy();
+            reservesChart = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: DB.deposits.map(d => d.block_id),
+                    datasets: [{
+                        label: 'Million Tons',
+                        data: DB.deposits.map(d => +(Number(d.estimated_reserves_tons || 0) / 1e6).toFixed(1)),
+                        backgroundColor: ['#003399', '#3b6e38', '#f5a623', '#64748b'],
+                        borderRadius: 5
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+
+            const ctx2 = document.getElementById('facilityChart').getContext('2d');
+            facilityChart?.destroy();
+            facilityChart = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: DB.userFacs.map(f => f.facility_name),
+                    datasets: [
+                        { label: 'Capacity (t/yr)', data: DB.userFacs.map(f => f.capacity_tons_per_year), backgroundColor: 'rgba(0,51,153,0.22)', borderColor: '#003399', borderWidth: 1.5, borderRadius: 4 },
+                        { label: 'Consumption (t/yr)', data: DB.userFacs.map(f => f.coal_consumption_tons_per_year), backgroundColor: 'rgba(59,110,56,0.88)', borderRadius: 4 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        function renderTables() {
+            const upBlocks = document.getElementById('upStatBlocks');
+            const upDeposits = document.getElementById('upStatDeposits');
+            const upMines = document.getElementById('upStatMines');
+            if (upBlocks) upBlocks.textContent = String(DB.blocks.length);
+            if (upDeposits) upDeposits.textContent = String(DB.deposits.length);
+            if (upMines) upMines.textContent = String(DB.mines.length);
+
+            const blocksTb = document.querySelector('#blocksTable tbody');
+            if (blocksTb) {
+                blocksTb.innerHTML = DB.blocks.map(b => `<tr>
+                    <td><strong>${escapeHTML(b.block_id || '—')}</strong></td>
+                    <td>${escapeHTML(b.block_name || '—')}</td>
+                    <td>${escapeHTML(b.basin_name || '—')}</td>
+                    <td>${escapeHTML(b.county || '—')}</td>
+                    <td>${b.area_sq_km != null ? fmt(b.area_sq_km) : '—'}</td>
+                    <td><span class="badge ${b.concession_status === 'Producing' ? 'ok' : (b.concession_status === 'Developed' ? 'info' : 'warn')}">${escapeHTML(b.concession_status || 'Explored')}</span></td>
+                </tr>`).join('');
+            }
+
+            const minesTb = document.querySelector('#minesTable tbody');
+            if (minesTb) {
+                minesTb.innerHTML = DB.mines.map(m => `<tr>
+                    <td><strong>${escapeHTML(m.mine_id || m.site_id || '—')}</strong></td>
+                    <td>${escapeHTML(m.mine_name || '—')}</td>
+                    <td>${escapeHTML(m.block_id || '—')}</td>
+                    <td>${escapeHTML(m.mining_method || '—')}</td>
+                    <td>${fmt(m.annual_production_tons)}</td>
+                    <td><span class="badge ${m.mine_status === 'Producing' ? 'ok' : (m.mine_status === 'Developed' ? 'info' : 'warn')}">${escapeHTML(m.mine_status || 'Explored')}</span></td>
+                </tr>`).join('');
+            }
+
+            const devF = document.getElementById('filterDevStatus').value;
+            document.querySelector('#depositsTable tbody').innerHTML = DB.deposits
+                .filter(d => devF === 'all' || d.development_status === devF)
+                .map(d => `<tr>
+                    <td><strong>${escapeHTML(d.deposit_id)}</strong></td><td>${escapeHTML(d.deposit_name)}</td><td>${escapeHTML(d.block_id)}</td>
+                    <td>${escapeHTML(d.coal_type)}</td><td>${fmt(d.estimated_reserves_tons)}</td><td>${escapeHTML(d.depth_in_meters)}</td>
+                    <td>${escapeHTML(d.quality_grade)}</td><td>${escapeHTML(d.mining_method)}</td>
+                    <td><span class="badge ${d.development_status === 'Producing' ? 'ok' : (d.development_status === 'Developed' ? 'info' : 'warn')}">${escapeHTML(d.development_status)}</span></td>
+                </tr>`).join('');
+
+            document.querySelector('#qualityTable tbody').innerHTML = DB.coalQuality.map(q => `<tr>
+                <td><strong>${escapeHTML(q.quality_id)}</strong></td><td>${escapeHTML(q.block_id)}</td><td>${escapeHTML(q.well_id)}</td>
+                <td>${escapeHTML(q.ash_content_percent)}%</td><td>${escapeHTML(q.sulfur_content_percent)}%</td><td>${escapeHTML(q.moisture_content_percent)}%</td>
+                <td><strong>${fmt(q.calorific_value_kcal_per_kg)}</strong></td><td>${escapeHTML(q.analysis_date)}</td>
+            </tr>`).join('');
+
+            document.querySelector('#reclamationTable tbody').innerHTML = DB.reclamation.map(r => `<tr>
+                <td><strong>${escapeHTML(r.reclamation_id)}</strong></td><td>${escapeHTML(r.site_id)}</td>
+                <td><span class="badge info">${escapeHTML(r.plan_status)}</span></td>
+                <td>${fmt(r.reclamation_bond_amount)}</td><td>${escapeHTML(r.bond_held_by)}</td>
+                <td>${escapeHTML(r.planned_completion_date)}</td><td>${escapeHTML(r.land_use_post_reclamation)}</td>
+            </tr>`).join('');
+
+            const facF = document.getElementById('filterUserFacType').value;
+            document.querySelector('#userFacsTable tbody').innerHTML = DB.userFacs
+                .filter(f => facF === 'all' || f.facility_type === facF)
+                .map(f => `<tr>
+                    <td><strong>${escapeHTML(f.facility_id)}</strong></td><td>${escapeHTML(f.facility_name)}</td><td>${escapeHTML(f.facility_type)}</td>
+                    <td>${fmt(f.capacity_tons_per_year)}</td><td>${fmt(f.coal_consumption_tons_per_year)}</td>
+                    <td>${escapeHTML(f.fuel_mix)}</td><td>${escapeHTML(f.emission_control)}</td><td>${escapeHTML(f.last_inspection_date || '—')}</td>
+                </tr>`).join('');
+
+            document.querySelector('#importsTable tbody').innerHTML = DB.imports.map(i => `<tr>
+                <td><strong>${escapeHTML(i.import_id)}</strong></td><td>${escapeHTML(i.country_of_origin)}</td><td>${escapeHTML(i.port_of_entry)}</td>
+                <td>${fmt(i.quantity_tons)}</td><td>${escapeHTML(i.transport_mode)}</td><td>${escapeHTML(i.destination_facility_id)}</td>
+            </tr>`).join('');
+
+            document.querySelector('#transportTable tbody').innerHTML = DB.transportOrders.map(t => `<tr>
+                <td><strong>${escapeHTML(t.order_number)}</strong></td><td>${escapeHTML(t.source_terminal_id)}</td><td>${escapeHTML(t.destination_sales_point_id || t.destinationation_sales_point_id)}</td>
+                <td>${escapeHTML(t.product_type)}</td><td>${fmt(t.ordered_volume)}</td>
+                <td><span class="badge ${t.status === 'Completed' ? 'ok' : 'info'}">${escapeHTML(t.status)}</span></td><td>${escapeHTML(t.priority)}</td>
+            </tr>`).join('');
+
+            document.querySelector('#licencesTable tbody').innerHTML = DB.licences.map(l => `<tr>
+                <td><strong>${escapeHTML(l.permit_id)}</strong></td><td>${escapeHTML(l.entity_id)}</td><td>${escapeHTML(l.permit_type)}</td>
+                <td>${escapeHTML(l.associated_asset_id)}</td><td>${escapeHTML(l.issue_date)}</td><td>${escapeHTML(l.expiry_date)}</td>
+                <td><span class="badge ${l.status === 'Good Standing' ? 'ok' : 'warn'}">${escapeHTML(l.status)}</span></td>
+            </tr>`).join('');
+
+            document.querySelector('#royaltiesTable tbody').innerHTML = DB.royalties.map(r => `<tr>
+                <td><strong>${escapeHTML(r.payment_id)}</strong></td><td>${escapeHTML(r.entity_id)}</td><td>${escapeHTML(r.payment_type)}</td>
+                <td>${fmt(r.amount_due_ksh)}</td><td>${fmt(r.amount_paid_ksh)}</td><td>${escapeHTML(r.due_date)}</td>
+                <td><span class="badge ${r.payment_status === 'Paid' ? 'ok' : 'err'}">${escapeHTML(r.payment_status)}</span></td>
+            </tr>`).join('');
+
+            document.querySelector('#complianceTable tbody').innerHTML = DB.compliance.map(c => `<tr>
+                <td><strong>${escapeHTML(c.compliance_id)}</strong></td><td>${escapeHTML(c.site_id)}</td><td>${escapeHTML(c.parameter)}</td>
+                <td><strong>${escapeHTML(c.actual_value ?? c.actua_value)}</strong></td><td>${escapeHTML(c.regulatory_limit)}</td><td>${escapeHTML(c.inspection_date)}</td>
+                <td><span class="badge ${c.compliance_status === 'Good Standing' ? 'ok' : (c.compliance_status === 'Under Review' ? 'warn' : 'err')}">${escapeHTML(c.compliance_status)}</span></td>
+            </tr>`).join('');
+
+            document.querySelector('#incidentsTable tbody').innerHTML = DB.incidents.map(i => `<tr>
+                <td><strong>${escapeHTML(i.incident_id)}</strong></td><td>${escapeHTML(i.site_id || i.facility_id)}</td><td>${escapeHTML(i.incident_type)}</td>
+                <td>${escapeHTML(i.incident_date)}</td>
+                <td><span class="badge ${i.severity === 'High' ? 'err' : (i.severity === 'Medium' ? 'warn' : 'info')}">${escapeHTML(i.severity)}</span></td>
+                <td>${escapeHTML(i.injuries)} / ${escapeHTML(i.fatalities)}</td>
+                <td><span class="badge ${i.status === 'Resolved' ? 'ok' : 'warn'}">${escapeHTML(i.status)}</span></td>
+            </tr>`).join('');
+
+            document.querySelector('#enforcementTable tbody').innerHTML = DB.enforcement.map(e => `<tr>
+                <td><strong>${escapeHTML(e.action_id)}</strong></td><td>${escapeHTML(e.incident_id)}</td><td><span class="badge err">${escapeHTML(e.action_type)}</span></td>
+                <td>${escapeHTML(e.action_date)}</td><td>${fmt(e.fine_amount)}</td><td>${escapeHTML(e.resolution_deadline)}</td><td>${escapeHTML(e.status)}</td>
+            </tr>`).join('');
+
+            document.querySelector('#routesMidTable tbody').innerHTML = (DB['coal_transportation_routes'] || []).map(r => `<tr>
+                <td><strong>${escapeHTML(r.route_id || '—')}</strong></td><td>${escapeHTML(r.route_name || '—')}</td>
+                <td>${escapeHTML(r.origin_name || '—')} &rarr; ${escapeHTML(r.destination_name || '—')}</td>
+                <td>${escapeHTML(r.transport_mode || '—')}</td><td>${fmt(r.distance_km)}</td><td>${fmt(r.annual_volume_tons)}</td>
+                <td><span class="badge ${r.route_status === 'Operational' ? 'ok' : 'warn'}">${escapeHTML(r.route_status || '—')}</span></td>
+            </tr>`).join('');
+
+            document.querySelector('#storageMidTable tbody').innerHTML = (DB.storage || []).map(s => `<tr>
+                <td><strong>${escapeHTML(s.storage_facility_id || '—')}</strong></td><td>${escapeHTML(s.entity_name || '—')}</td><td>${escapeHTML(s.type || '—')}</td>
+                <td>${fmt(s.total_capacity_tons)}</td><td>${fmt(s.current_inventory_tons)}</td>
+                <td>${escapeHTML(s.dust_suppression_system || '—')} / ${escapeHTML(s.fire_prevention_system || '—')}</td>
+                <td><span class="badge ok">${escapeHTML(s.status || '—')}</span></td>
+            </tr>`).join('');
+
+            document.querySelector('#processingMidTable tbody').innerHTML = (DB['coal_processing_facilities'] || []).map(p => `<tr>
+                <td><strong>${escapeHTML(p.processing_id || '—')}</strong></td><td>${escapeHTML(p.facility_name || '—')}</td><td>${escapeHTML(p.operator_name || '—')}</td>
+                <td>${escapeHTML(p.process_type || '—')}</td><td>${fmt(p.installed_capacity_tpy)}</td>
+                <td><span class="badge ok">${escapeHTML(p.status || '—')}</span></td>
+            </tr>`).join('');
+
+            document.querySelector('#quantitiesLedgerTable tbody').innerHTML = (DB['coal_quantities_ledger'] || []).map(q => `<tr>
+                <td>${escapeHTML(q.reporting_period_start || '—')} to ${escapeHTML(q.reporting_period_end || '—')}</td>
+                <td>${escapeHTML(q.utilisation_facility_id || q.storage_facility_id || '—')}</td>
+                <td>${fmt(q.opening_stock_tons)}</td><td><strong>${fmt(q.quantity_received_tons)}</strong></td>
+                <td><strong>${fmt(q.quantity_consumed_tons)}</strong></td><td>${fmt(q.closing_stock_tons)}</td>
+                <td><span class="badge info">${escapeHTML(q.verification_status || 'Submitted')}</span></td>
+            </tr>`).join('');
+
+            document.querySelector('#ohsMidTable tbody').innerHTML = (DB['ohs_performance_incidents'] || []).map(o => `<tr>
+                <td><strong>${escapeHTML(o.ohs_record_id || '—')}</strong></td><td>${escapeHTML(o.asset_type || '—')}</td><td>${escapeHTML(o.asset_id || '—')}</td>
+                <td>${escapeHTML(o.record_type || '—')}</td><td>${escapeHTML(o.lost_time_injuries || 0)} / ${escapeHTML(o.fatalities || 0)}</td>
+                <td>${o.ppe_compliance_pct != null ? escapeHTML(o.ppe_compliance_pct) + '%' : '—'}</td>
+                <td><span class="badge ${o.resolution_status === 'Resolved' ? 'ok' : 'warn'}">${escapeHTML(o.resolution_status || 'Open')}</span></td>
+            </tr>`).join('');
+
+            const fillEmpty = (sel, cols, msg) => {
+                const tb = document.querySelector(`${sel} tbody`);
+                if (tb && !tb.innerHTML.trim()) {
+                    tb.innerHTML = `<tr><td colspan="${cols}" style="text-align:center; color:#64748b; padding:14px;">${msg}</td></tr>`;
+                }
+            };
+            fillEmpty('#blocksTable', 6, 'No Coal_Blocks records loaded. Click "Upload Blocks" (GeoJSON/CSV).');
+            fillEmpty('#minesTable', 6, 'No Coal_Mines records loaded. Click "Upload Mines" (GeoJSON/CSV).');
+            fillEmpty('#depositsTable', 9, 'No Coal_Deposits records loaded.');
+            fillEmpty('#qualityTable', 8, 'No Coal_Quality records uploaded yet.');
+            fillEmpty('#reclamationTable', 7, 'No Reclamation_Plans uploaded yet.');
+            fillEmpty('#userFacsTable', 8, 'No Coal_User_Facilities added yet. Click "+ Add User Facility" or "Upload Dataset".');
+            fillEmpty('#importsTable', 6, 'No Coal_Imports logged yet. Click "+ Log Coal Import" or "Upload Dataset".');
+            fillEmpty('#transportTable', 7, 'No Transport_Orders uploaded yet.');
+            fillEmpty('#licencesTable', 7, 'No Licences/Permits uploaded yet.');
+            fillEmpty('#royaltiesTable', 7, 'No Royalty_and_Tax_Payments uploaded yet.');
+            fillEmpty('#complianceTable', 7, 'No compliance inspections logged yet. Click "+ Log Compliance Inspection".');
+            fillEmpty('#incidentsTable', 7, 'No incidents reported yet. Click "+ Report Incident".');
+            fillEmpty('#enforcementTable', 7, 'No enforcement actions uploaded yet.');
+            fillEmpty('#routesMidTable', 7, 'No Coal_Transportation_Routes uploaded yet. Click "Upload Routes" (GeoJSON/CSV).');
+            fillEmpty('#storageMidTable', 7, 'No Coal_Storage_Facilities records loaded.');
+            fillEmpty('#processingMidTable', 6, 'No Coal_Processing_Facilities uploaded yet.');
+            fillEmpty('#quantitiesLedgerTable', 7, 'No Coal_Quantities_Ledger records uploaded yet.');
+            fillEmpty('#ohsMidTable', 7, 'No OHS performance audits/incidents uploaded yet.');
+
+            if (typeof EPRA_CATALOG !== 'undefined') {
+                EPRA_CATALOG.feature_classes.forEach(fc => {
+                    const dbKey = PG_TO_DB_KEY[fc.pg_table] || fc.pg_table;
+                    const badge = document.getElementById(`dyn-cnt-${fc.pg_table}`);
+                    if (badge) badge.textContent = (DB[dbKey] || []).length;
+                });
+                updateMapHud();
+            }
+        }
+
+        const EPRA_BASEMAPS = {
+            'osm-standard': {
+                tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+                attribution: '&copy; OpenStreetMap contributors'
+            },
+            'esri-satellite': {
+                tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+                attribution: 'Tiles &copy; Esri &mdash; Maxar, Earthstar Geographics'
+            },
+            'esri-topo': {
+                tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],
+                attribution: 'Tiles &copy; Esri &mdash; USGS, NOAA'
+            },
+            'carto-positron': {
+                tiles: ['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png'],
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            },
+            'carto-dark': {
+                tiles: ['https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'],
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            },
+            'none': {
+                tiles: null,
+                attribution: ''
+            }
+        };
+
+        function setEpraBasemap(selectedKey) {
+            if (!epraMap || !mapReady) return;
+            Object.entries(EPRA_BASEMAPS).forEach(([key, cfg]) => {
+                if (!cfg.tiles) return;
+                const lyrId = `basemap-${key}`;
+                if (epraMap.getLayer(lyrId)) {
+                    epraMap.setLayoutProperty(lyrId, 'visibility', key === selectedKey ? 'visible' : 'none');
+                }
+            });
+        }
+
+        const POPUP_HIDDEN_KEYS = new Set([
+            'id', 'gid', 'objectid', 'objectid_1', 'geom', 'geometry', 'coords',
+            'shape', 'wkb_geometry', 'created_at', 'updated_at', 'rel_global_id'
+        ]);
+
+        function buildFeatureCollectionForFc(fc) {
+            const dbKey = PG_TO_DB_KEY[fc.pg_table] || fc.pg_table;
+            const rows = DB[dbKey] || [];
+            const features = [];
+
+            rows.forEach((row, idx) => {
+                let geom = null;
+                if (row.geometry && row.geometry.type) {
+                    geom = row.geometry;
+                } else if (Array.isArray(row.coords) && row.coords.length >= 3) {
+                    geom = { type: 'Polygon', coordinates: [row.coords] };
+                } else {
+                    const lon = row.longitude ?? row.lon ?? row.x;
+                    const lat = row.latitude ?? row.lat ?? row.y;
+                    if (lon != null && lat != null && isFinite(Number(lon)) && isFinite(Number(lat))) {
+                        geom = { type: 'Point', coordinates: [Number(lon), Number(lat)] };
+                    }
+                }
+                if (!geom) return;
+
+                const title = row.deposit_name || row.facility_name || row.block_name || row.name || row.borehole || row.entity_name || row.monitor_id || row.site_id || row.parcel_id || row.county_nam || row.constituen || row.first_locn || `${fc.name} #${idx + 1}`;
+                const metaPairs = [];
+                const fieldList = (fc.fields && fc.fields.length)
+                    ? fc.fields.slice(0, 8).map(f => [f.label || titleCase(f.name), row[f.name]])
+                    : Object.entries(row)
+                        .filter(([k]) => !POPUP_HIDDEN_KEYS.has(k.toLowerCase()))
+                        .slice(0, 8)
+                        .map(([k, v]) => [titleCase(k), v]);
+
+                fieldList.forEach(([lbl, val]) => {
+                    if (val !== undefined && val !== null && val !== '' && typeof val !== 'object') {
+                        metaPairs.push([lbl, String(val)]);
+                    }
+                });
+
+                features.push({
+                    type: 'Feature',
+                    geometry: geom,
+                    properties: {
+                        _title: String(title),
+                        _layer: fc.name,
+                        _meta: JSON.stringify(metaPairs)
+                    }
+                });
+            });
+
+            return { type: 'FeatureCollection', features };
+        }
+
+        function ensureMapPinImage(imgId, fc, color) {
+            return new Promise((resolve) => {
+                if (!epraMap || epraMap.hasImage(imgId)) return resolve(true);
+
+                // Extract inner SVG shapes from the 24x24 icon and force crisp white strokes/fills
+                const rawIcon = (getLayerIcon(fc) || EPRA_ICONS.point)
+                    .replace(/^<svg[^>]*>/i, '')
+                    .replace(/<\/svg>\s*$/i, '')
+                    .replace(/currentColor/g, '#ffffff');
+
+                const pinSvg = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">
+                        <defs>
+                            <filter id="epraPinShadow" x="-20%" y="-20%" width="140%" height="140%">
+                                <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#002266" flood-opacity="0.35"/>
+                            </filter>
+                        </defs>
+                        <circle cx="28" cy="28" r="21" fill="${color}" stroke="#ffffff" stroke-width="3.5" filter="url(#epraPinShadow)"/>
+                        <g transform="translate(15.5, 15.5) scale(1.0417)" fill="#ffffff" color="#ffffff">
+                            ${rawIcon}
+                        </g>
+                    </svg>`.trim();
+
+                const img = new Image(56, 56);
+                img.onload = () => {
+                    try {
+                        if (epraMap && !epraMap.hasImage(imgId)) {
+                            const canvas = document.createElement('canvas');
+                            canvas.width = 56;
+                            canvas.height = 56;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, 56, 56);
+                            const imgData = ctx.getImageData(0, 0, 56, 56);
+                            epraMap.addImage(imgId, imgData, { pixelRatio: 2 });
+                        }
+                        resolve(true);
+                    } catch (err) {
+                        console.warn('Map pin image registration failed:', err);
+                        resolve(false);
+                    }
+                };
+                img.onerror = () => resolve(false);
+                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pinSvg);
+            });
+        }
+
+        async function registerSingleMapLayer(fc) {
+            if (!epraMap || !mapReady) return;
+            const srcId = `dyn-src-${fc.pg_table}`;
+            const lyrId = `dyn-lyr-${fc.pg_table}`;
+            if (epraMap.getLayer(lyrId)) return;
+
+            const idx = EPRA_CATALOG.feature_classes.findIndex(x => x.pg_table === fc.pg_table);
+            const color = FC_COLORS[Math.max(0, idx) % FC_COLORS.length];
+            const cb = document.querySelector(`.dyn-layer-cb[data-pg="${fc.pg_table}"]`);
+            const visible = cb ? (cb.checked ? 'visible' : 'none') : 'visible';
+
+            const isPolygon = fc.geom_type === 'Polygon' || fc.geom_type === 'MultiPolygon';
+            const isLine = fc.geom_type === 'Polyline' || fc.geom_type === 'LineString' || fc.geom_type === 'MultiLineString';
+
+            let pinImgId = null;
+            if (!isPolygon && !isLine) {
+                pinImgId = `epra-pin-${fc.pg_table}`;
+                const loaded = await ensureMapPinImage(pinImgId, fc, color);
+                if (!loaded) pinImgId = null;
+                if (!epraMap || !mapReady || epraMap.getLayer(lyrId)) return;
+            }
+
+            if (!epraMap.getSource(srcId)) {
+                epraMap.addSource(srcId, { type: 'geojson', data: buildFeatureCollectionForFc(fc) });
+            }
+
+            if (isPolygon) {
+                epraMap.addLayer({
+                    id: lyrId,
+                    type: 'fill',
+                    source: srcId,
+                    layout: { visibility: visible },
+                    paint: { 'fill-color': color, 'fill-opacity': 0.35, 'fill-outline-color': '#002266' }
+                });
+            } else if (isLine) {
+                epraMap.addLayer({
+                    id: lyrId,
+                    type: 'line',
+                    source: srcId,
+                    layout: { visibility: visible },
+                    paint: { 'line-color': color, 'line-width': 3.5 }
+                });
+            } else if (pinImgId && epraMap.hasImage(pinImgId)) {
+                epraMap.addLayer({
+                    id: lyrId,
+                    type: 'symbol',
+                    source: srcId,
+                    layout: {
+                        visibility: visible,
+                        'icon-image': pinImgId,
+                        'icon-size': 1,
+                        'icon-allow-overlap': true,
+                        'icon-ignore-placement': true
+                    }
+                });
+            } else {
+                epraMap.addLayer({
+                    id: lyrId,
+                    type: 'circle',
+                    source: srcId,
+                    layout: { visibility: visible },
+                    paint: { 'circle-radius': 7, 'circle-color': color, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' }
+                });
+            }
+
+            epraMap.on('click', lyrId, (e) => {
+                if (!e.features?.length) return;
+                const p = e.features[0].properties;
+                let pairs = [];
+                try { pairs = JSON.parse(p._meta || '[]'); } catch (_) {}
+
+                const shapeCls = (fc.geom_type === 'Polygon' || fc.geom_type === 'MultiPolygon') ? 'polygon' : '';
+                const rowsHTML = pairs.map(([lbl, val]) => `
+                    <tr>
+                        <td class="lbl">${escapeHTML(lbl)}:</td>
+                        <td>${escapeHTML(val)}</td>
+                    </tr>`).join('');
+
+                const popupHTML = `
+                    <div style="min-width:220px; max-width:290px;">
+                        <div class="popup-head">
+                            <span class="layer-icon-badge ${shapeCls}" style="background:${color};">
+                                ${getLayerIcon(fc)}
+                            </span>
+                            <div>
+                                <div class="popup-title">${escapeHTML(p._title)}</div>
+                                <div class="popup-sub">${escapeHTML(p._layer)}</div>
+                            </div>
+                        </div>
+                        ${rowsHTML ? `<table class="meta-table">${rowsHTML}</table>` : `<div class="muted">${escapeHTML(fc.dataset || '')}</div>`}
+                    </div>`;
+
+                new maplibregl.Popup({ maxWidth: '320px' })
+                    .setLngLat(e.lngLat)
+                    .setHTML(popupHTML)
+                    .addTo(epraMap);
+            });
+            epraMap.on('mouseenter', lyrId, () => epraMap.getCanvas().style.cursor = 'pointer');
+            epraMap.on('mouseleave', lyrId, () => epraMap.getCanvas().style.cursor = '');
+        }
+
+        async function syncMapLayersWithCatalog() {
+            if (!epraMap || !mapReady) return;
+            const activeSet = new Set(EPRA_CATALOG.feature_classes.map(fc => fc.pg_table));
+
+            const styleLayers = epraMap.getStyle()?.layers || [];
+            styleLayers.forEach(lyr => {
+                if (lyr.id.startsWith('dyn-lyr-')) {
+                    const pg = lyr.id.replace('dyn-lyr-', '');
+                    if (!activeSet.has(pg)) {
+                        epraMap.removeLayer(lyr.id);
+                        if (epraMap.getSource(`dyn-src-${pg}`)) {
+                            epraMap.removeSource(`dyn-src-${pg}`);
+                        }
+                    }
+                }
+            });
+
+            const isPoly = f => f.geom_type === 'Polygon' || f.geom_type === 'MultiPolygon';
+            const isLine = f => f.geom_type === 'Polyline' || f.geom_type === 'LineString' || f.geom_type === 'MultiLineString';
+
+            const orderedFcs = [
+                ...EPRA_CATALOG.feature_classes.filter(isPoly),
+                ...EPRA_CATALOG.feature_classes.filter(isLine),
+                ...EPRA_CATALOG.feature_classes.filter(f => !isPoly(f) && !isLine(f))
+            ];
+            for (const fc of orderedFcs) {
+                await registerSingleMapLayer(fc);
+            }
+            refreshAllMapLayers();
+        }
+
+        function refreshAllMapLayers() {
+            if (!epraMap || !mapReady) return;
+            EPRA_CATALOG.feature_classes.forEach(fc => {
+                const src = epraMap.getSource(`dyn-src-${fc.pg_table}`);
+                if (src) src.setData(buildFeatureCollectionForFc(fc));
+            });
+        }
+
+        function initOrRefreshMap() {
+            if (!epraMap) {
+                epraMap = new maplibregl.Map({
+                    container: 'epraMap',
+                    style: {
+                        version: 8,
+                        sources: {},
+                        layers: [{ id: 'bg-canvas', type: 'background', paint: { 'background-color': '#e2e8f0' } }]
+                    },
+                    center: [37.9, 0.2], zoom: 5.8
+                });
+                epraMap.addControl(new maplibregl.NavigationControl(), 'top-right');
+                epraMap.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left');
+
+                epraMap.on('load', () => {
+                    mapReady = true;
+                    const initialBm = document.getElementById('epraBasemapSelect')?.value || 'osm-standard';
+                    Object.entries(EPRA_BASEMAPS).forEach(([key, cfg]) => {
+                        if (!cfg.tiles) return;
+                        epraMap.addSource(`bm-src-${key}`, {
+                            type: 'raster',
+                            tiles: cfg.tiles,
+                            tileSize: 256,
+                            attribution: cfg.attribution
+                        });
+                        epraMap.addLayer({
+                            id: `basemap-${key}`,
+                            type: 'raster',
+                            source: `bm-src-${key}`,
+                            layout: { visibility: key === initialBm ? 'visible' : 'none' }
+                        });
+                    });
+
+                    syncMapLayersWithCatalog();
+                });
+            } else {
+                requestAnimationFrame(() => epraMap.resize());
+                syncMapLayersWithCatalog();
+            }
+        }
+
+        document.getElementById('zoomKenyaBtn').addEventListener('click', () => epraMap?.flyTo({ center: [37.9, 0.2], zoom: 5.8, duration: 700 }));
+        document.getElementById('epraBasemapSelect').addEventListener('change', (e) => setEpraBasemap(e.target.value));
+
+        function openModal(id) { document.getElementById(id).classList.add('open'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+        // 1. Compliance Inspection -> PostgreSQL
+        document.getElementById('complianceForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rec = {
+                compliance_id: `CMP-00${DB.compliance.length + 1}`,
+                site_id: document.getElementById('cmpSiteId').value.trim(),
+                parameter: document.getElementById('cmpParam').value,
+                actual_value: Number(document.getElementById('cmpActual').value), actua_value: Number(document.getElementById('cmpActual').value),
+                regulatory_limit: Number(document.getElementById('cmpLimit').value),
+                compliance_status: document.getElementById('cmpStatus').value,
+                inspection_date: document.getElementById('cmpDate').value
+            };
+            try {
+                await postToPostgres('/api/epra/compliance', rec, e.submitter);
+                await refreshSingleDataset('environmental_compliance_in_coal_operations');
+                closeModal('complianceModal');
+                e.target.reset();
+                document.getElementById('cmpDate').value = new Date().toISOString().slice(0, 10);
+                showToast(`Saved ${rec.compliance_id} directly to PostgreSQL.`);
+            } catch (err) {
+                showToast(`PostgreSQL Save Failed: ${err.message}`, true);
+            }
+        });
+
+        // 2. Incident Reporting -> PostgreSQL
+        document.getElementById('incidentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rec = {
+                incident_id: `INC-${new Date().getFullYear()}-${String(DB.incidents.length + 1).padStart(2,'0')}`,
+                site_id: document.getElementById('incAsset').value.trim(),
+                facility_id: '',
+                incident_type: document.getElementById('incType').value,
+                incident_date: new Date().toISOString().slice(0, 10),
+                severity: document.getElementById('incSeverity').value,
+                status: document.getElementById('incStatus').value,
+                injuries: Number(document.getElementById('incInjuries').value || 0),
+                fatalities: Number(document.getElementById('incFatalities').value || 0),
+                description: document.getElementById('incDesc').value.trim()
+            };
+            try {
+                await postToPostgres('/api/epra/incidents', rec, e.submitter);
+                await refreshSingleDataset('coal_incidents_reporting');
+                closeModal('incidentModal');
+                e.target.reset();
+                showToast(`Saved ${rec.incident_id} directly to PostgreSQL.`);
+            } catch (err) {
+                showToast(`PostgreSQL Save Failed: ${err.message}`, true);
+            }
+        });
+
+        // 3. Coal Import -> PostgreSQL
+        document.getElementById('importForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rec = {
+                import_id: document.getElementById('impId').value.trim() || `IMP-26-0${DB.imports.length + 1}`,
+                country_of_origin: document.getElementById('impCountry').value,
+                port_of_entry: document.getElementById('impPort').value.trim(),
+                quantity_tons: Number(document.getElementById('impQty').value || 0),
+                transport_mode: document.getElementById('impMode').value,
+                destination_facility_id: document.getElementById('impDestFac').value.trim(),
+                entity_id: document.getElementById('impEntityId').value.trim()
+            };
+            try {
+                await postToPostgres('/api/epra/imports', rec, e.submitter);
+                await refreshSingleDataset('coal_imports');
+                closeModal('importModal');
+                e.target.reset();
+                document.getElementById('impPort').value = 'Port of Mombasa';
+                showToast(`Saved coal import ${rec.import_id} directly to PostgreSQL.`);
+            } catch (err) {
+                showToast(`PostgreSQL Save Failed: ${err.message}`, true);
+            }
+        });
+
+        // 4. User Facility -> PostGIS
+        document.getElementById('userFacilityForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rec = {
+                facility_id: document.getElementById('ufId').value.trim() || `FAC-0${DB.userFacs.length + 1}`,
+                facility_name: document.getElementById('ufName').value.trim(),
+                facility_type: document.getElementById('ufType').value,
+                entity_id: document.getElementById('ufEntityId').value.trim(),
+                capacity_tons_per_year: Number(document.getElementById('ufCapacity').value || 0),
+                coal_consumption_tons_per_year: Number(document.getElementById('ufConsumption').value || 0),
+                fuel_mix: document.getElementById('ufFuelMix').value.trim(),
+                coal_technology: document.getElementById('ufTech').value.trim(),
+                emission_control: document.getElementById('ufEmission').value.trim(),
+                last_inspection_date: document.getElementById('ufInspDate').value || new Date().toISOString().slice(0, 10),
+                latitude: Number(document.getElementById('ufLat').value),
+                longitude: Number(document.getElementById('ufLon').value)
+            };
+            try {
+                await postToPostgres('/api/epra/user-facilities', rec, e.submitter);
+                await refreshSingleDataset('coal_user_facilities');
+                closeModal('userFacilityModal');
+                e.target.reset();
+
+                const ufCb = document.querySelector('.dyn-layer-cb[data-pg="coal_user_facilities"]');
+                if (ufCb && !ufCb.checked) {
+                    ufCb.checked = true;
+                    if (epraMap && mapReady && epraMap.getLayer('dyn-lyr-coal_user_facilities')) {
+                        epraMap.setLayoutProperty('dyn-lyr-coal_user_facilities', 'visibility', 'visible');
+                    }
+                }
+                updateMapHud();
+                showToast(`Saved facility "${rec.facility_name}" directly to PostGIS.`);
+            } catch (err) {
+                showToast(`PostGIS Save Failed: ${err.message}`, true);
+            }
+        });
+
+        /* ================= IN-PORTAL GEOJSON / CSV UPLOADER ================= */
+        let stagedRows = [];
+
+        function splitCsvLine(line) {
+            const out = [];
+            let cur = '', inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+                    else { inQuotes = !inQuotes; }
+                } else if (ch === ',' && !inQuotes) {
+                    out.push(cur.trim());
+                    cur = '';
+                } else {
+                    cur += ch;
+                }
+            }
+            out.push(cur.trim());
+            return out;
+        }
+
+        function parseCsv(text) {
+            const lines = text.replace(/\r\n/g, '\n').split('\n').filter(l => l.trim());
+            if (lines.length < 2) return [];
+            const headers = splitCsvLine(lines[0]);
+            return lines.slice(1).map(line => {
+                const cells = splitCsvLine(line);
+                const o = {};
+                headers.forEach((h, i) => {
+                    let v = cells[i] ?? '';
+                    const numCandidate = v.replace(/,/g, '');
+                    if (v !== '' && !isNaN(Number(numCandidate)) && !/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+                        v = Number(numCandidate);
+                    }
+                    o[h] = v;
+                });
+                return o;
+            });
+        }
+
+        document.getElementById('uploadFile').addEventListener('change', async (e) => {
+            const f = e.target.files?.[0];
+            const prev = document.getElementById('uploadPreview');
+            if (!f) { stagedRows = []; return; }
+            const lowerName = f.name.toLowerCase();
+            const mergedTargets = getMergedUploadCatalog();
+            const allTargets = [...mergedTargets.feature_classes, ...mergedTargets.tables];
+            const matched = allTargets
+                .sort((a, b) => b.pg_table.length - a.pg_table.length)
+                .find(item => lowerName.includes(item.pg_table.toLowerCase()));
+            if (matched) {
+                const sel = document.getElementById('uploadTarget');
+                if (sel) sel.value = matched.pg_table;
+            }
+            try {
+                const txt = await f.text();
+                if (f.name.toLowerCase().endsWith('.csv')) {
+                    stagedRows = parseCsv(txt);
+                } else {
+                    const j = JSON.parse(txt);
+                    stagedRows = j.type === 'FeatureCollection'
+                        ? j.features.map(ft => ({ ...(ft.properties || {}), geometry: ft.geometry, longitude: ft.geometry?.type === 'Point' ? ft.geometry.coordinates[0] : ft.properties?.longitude, latitude: ft.geometry?.type === 'Point' ? ft.geometry.coordinates[1] : ft.properties?.latitude }))
+                        : (Array.isArray(j) ? j : [j]);
+                }
+                prev.innerHTML = `<strong style="color:#166534;">Ready:</strong> ${stagedRows.length} record(s) parsed from <em>${escapeHTML(f.name)}</em>.`;
+            } catch (err) {
+                stagedRows = [];
+                prev.innerHTML = `<strong style="color:#991b1b;">Error:</strong> ${escapeHTML(err.message)}`;
+            }
+        });
+
+        // 5. GeoJSON / CSV Upload -> PostGIS
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const target = document.getElementById('uploadTarget').value;
+            if (!stagedRows.length) return;
+
+            const normalized = stagedRows.map(r => {
+                const x = { ...r };
+                if ((target === 'deposits' || target === 'coal_deposits' || target === 'blocks' || target === 'coal_blocks') && !x.coords && !x.geometry && x.longitude != null && x.latitude != null) {
+                    const rawLon = String(x.longitude).replace(/,/g, '').trim();
+                    const rawLat = String(x.latitude).replace(/,/g, '').trim();
+                    const lon = Number(rawLon);
+                    const lat = Number(rawLat);
+                    if (rawLon !== '' && rawLat !== '' && isFinite(lon) && isFinite(lat)) {
+                        const d = 0.025;
+                        x.coords = [[lon-d,lat-d],[lon+d,lat-d],[lon+d,lat+d],[lon-d,lat+d],[lon-d,lat-d]];
+                    }
+                }
+                return x;
+            });
+
+            try {
+                await postToPostgres('/api/epra/upload', { target_table: target, records: normalized }, e.submitter);
+                await refreshSingleDataset(target);
+                closeModal('uploadModal');
+                e.target.reset();
+                stagedRows = [];
+                document.getElementById('uploadPreview').textContent = 'Select a GeoJSON or CSV file to preview records.';
+
+                const upCb = document.querySelector(`.dyn-layer-cb[data-pg="${target}"]`);
+                if (upCb && !upCb.checked) {
+                    upCb.checked = true;
+                    if (epraMap && mapReady && epraMap.getLayer(`dyn-lyr-${target}`)) {
+                        epraMap.setLayoutProperty(`dyn-lyr-${target}`, 'visibility', 'visible');
+                    }
+                }
+                updateMapHud();
+                showToast(`Committed ${normalized.length} record(s) to PostgreSQL (${target}).`);
+            } catch (err) {
+                showToast(`PostgreSQL Upload Failed: ${err.message}`, true);
+            }
+        });
+
+        function renderReport() {
+            const totRes = DB.deposits.reduce((s, d) => s + Number(d.estimated_reserves_tons || 0), 0);
+            const totRoy = DB.royalties.reduce((s, r) => s + Number(r.amount_paid_ksh || 0), 0);
+            const activeDatasets = [...new Set(EPRA_CATALOG.feature_classes.map(fc => fc.dataset))];
+            const domainCount = Object.keys(EPRA_CATALOG.domains || {}).length;
+            document.getElementById('reportBody').innerHTML = `
+                <h2 style="margin-top:0;">EPRA Coal Section — Regulatory &amp; Compliance Brief</h2>
+                <p style="color:#475569;font-size:0.85rem;">Source Schema: <strong>epra_coal_gdb</strong> (${EPRA_CATALOG.feature_classes.length} Active Feature Layers across ${activeDatasets.length} Feature Datasets &middot; ${domainCount} Coded Value Domains) &middot; Native SRID: EPSG:32737 (UTM 37S) &middot; Generated: ${new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</p>
+                <hr style="border:none;border-top:1px solid #e2e8f0;margin:12px 0;">
+                <h4>1. Upstream Reserves &amp; Coal Quality</h4>
+                <p><strong>${DB.blocks.length}</strong> delineated coal blocks, <strong>${DB.deposits.length}</strong> registered deposits (<strong>${(totRes/1e6).toFixed(1)} million tons</strong> estimated reserves), and <strong>${DB.mines.length}</strong> mine sites, validated by <strong>${DB.boreholes.length}</strong> boreholes and <strong>${DB.coalQuality.length}</strong> proximate coal quality analyses.</p>
+                <h4>2. Mid/Downstream Facilities, Licences &amp; Revenue</h4>
+                <p><strong>${DB.entities.length}</strong> regulated entities operate <strong>${DB.userFacs.length}</strong> coal user facilities and <strong>${DB.storage.length}</strong> storage terminals. Collected royalties and levies total <strong>Ksh ${(totRoy/1e6).toFixed(1)}M</strong>.</p>
+                <h4>3. Environmental Compliance, Incidents &amp; Enforcement</h4>
+                <p><strong>${DB.compliance.length}</strong> compliance inspections logged, <strong>${DB.incidents.length}</strong> reported incidents, and <strong>${DB.enforcement.length}</strong> active enforcement actions.</p>
+            `;
+        }
+
+        /* =====================================================================
+           BUILT-IN EPRA SCHEMA DEFAULTS & DYNAMIC POSTGIS CATALOG DISCOVERY
+           Ensures all Upstream_Coal, Mid/Downstream, Licensing & Compliance
+           targets are always available for upload and CSV templates even before
+           or without full /api/epra/metadata introspection.
+           ===================================================================== */
+        const mkFields = (cols) => cols.map(c => ({
+            name: c,
+            label: titleCase(c),
+            type: 'String',
+            domain: null
+        }));
+
+        const EPRA_DEFAULT_SCHEMA = {
+            feature_classes: [
+                // --- Upstream_Coal ---
+                {
+                    name: 'Coal_Blocks',
+                    pg_table: 'coal_blocks',
+                    dataset: 'Upstream_Coal',
+                    geom_type: 'MultiPolygon',
+                    fields: mkFields(['block_id','block_name','basin_name','county','operator_entity_id','area_sq_km','concession_status','licence_number'])
+                },
+                {
+                    name: 'Coal_Deposits',
+                    pg_table: 'coal_deposits',
+                    dataset: 'Upstream_Coal',
+                    geom_type: 'MultiPolygon',
+                    fields: mkFields(['deposit_id','deposit_name','block_id','coal_type','estimated_reserves_tons','depth_in_meters','quality_grade','mining_method','development_status'])
+                },
+                {
+                    name: 'Coal_Mines',
+                    pg_table: 'coal_mines',
+                    dataset: 'Upstream_Coal',
+                    geom_type: 'Point',
+                    fields: mkFields(['mine_id','site_id','mine_name','block_id','deposit_id','entity_id','mining_method','annual_production_tons','mine_status','commissioning_date'])
+                },
+                {
+                    name: 'Boreholes',
+                    pg_table: 'boreholes',
+                    dataset: 'Upstream_Coal',
+                    geom_type: 'Point',
+                    fields: mkFields(['well_id','name','block_id','deposit_id','depth_metres','seam_thickness_m','elevation_m','drilling_date','status'])
+                },
+                // --- Mid_Downstream_Coal ---
+                {
+                    name: 'Coal_User_Facilities',
+                    pg_table: 'coal_user_facilities',
+                    dataset: 'Mid_Downstream_Coal',
+                    geom_type: 'Point',
+                    fields: mkFields(['facility_id','facility_name','facility_type','entity_id','capacity_tons_per_year','coal_consumption_tons_per_year','fuel_mix','coal_technology','emission_control','last_inspection_date'])
+                },
+                {
+                    name: 'Coal_Storage_Facilities',
+                    pg_table: 'coal_storage_facilities',
+                    dataset: 'Mid_Downstream_Coal',
+                    geom_type: 'Point',
+                    fields: mkFields(['storage_facility_id','entity_id','entity_name','type','total_capacity_tons','current_inventory_tons','dust_suppression_system','fire_prevention_system','status'])
+                },
+                {
+                    name: 'Coal_Processing_Facilities',
+                    pg_table: 'coal_processing_facilities',
+                    dataset: 'Mid_Downstream_Coal',
+                    geom_type: 'Point',
+                    fields: mkFields(['processing_id','facility_name','entity_id','operator_name','process_type','installed_capacity_tpy','status'])
+                },
+                {
+                    name: 'Coal_Waste_Storage_Facilities',
+                    pg_table: 'coal_waste_storage_facilities',
+                    dataset: 'Mid_Downstream_Coal',
+                    geom_type: 'Point',
+                    fields: mkFields(['waste_facility_id','facility_name','entity_id','waste_type','capacity_tons','status'])
+                },
+                {
+                    name: 'Ports_of_Entry',
+                    pg_table: 'ports_of_entry',
+                    dataset: 'Mid_Downstream_Coal',
+                    geom_type: 'Point',
+                    fields: mkFields(['port_id','port_name','county','handling_capacity_tpy','status'])
+                },
+                {
+                    name: 'Coal_Transportation_Routes',
+                    pg_table: 'coal_transportation_routes',
+                    dataset: 'Mid_Downstream_Coal',
+                    geom_type: 'MultiLineString',
+                    fields: mkFields(['route_id','route_name','origin_name','destination_name','transport_mode','distance_km','annual_volume_tons','route_status'])
+                },
+                {
+                    name: 'Truck_Drivers',
+                    pg_table: 'truck_drivers',
+                    dataset: 'Mid_Downstream_Coal',
+                    geom_type: 'Point',
+                    fields: mkFields(['driver_id','driver_name','entity_id','vehicle_reg','licence_number','status'])
+                },
+                // --- Compliance_Incidents_Enforcement ---
+                {
+                    name: 'Environmental_Monitoring',
+                    pg_table: 'environmental_monitoring',
+                    dataset: 'Compliance_Incidents_Enforcement',
+                    geom_type: 'Point',
+                    fields: mkFields(['monitor_id','site_id','parameter','reading_value','unit','monitoring_date'])
+                },
+                {
+                    name: 'Coal_Incidents_Reporting',
+                    pg_table: 'coal_incidents_reporting',
+                    dataset: 'Compliance_Incidents_Enforcement',
+                    geom_type: 'Point',
+                    fields: mkFields(['incident_id','site_id','facility_id','incident_type','incident_date','severity','status','injuries','fatalities','description'])
+                },
+                {
+                    name: 'Coal_Enforcement',
+                    pg_table: 'coal_enforcement',
+                    dataset: 'Compliance_Incidents_Enforcement',
+                    geom_type: 'Point',
+                    fields: mkFields(['action_id','incident_id','action_type','action_date','fine_amount','resolution_deadline','status'])
+                }
+            ],
+            tables: [
+                // --- Upstream_Coal Tables ---
+                {
+                    name: 'Coal_Quality',
+                    pg_table: 'coal_quality',
+                    dataset: 'Upstream_Coal',
+                    is_attach: false,
+                    fields: mkFields(['quality_id','block_id','well_id','ash_content_percent','sulfur_content_percent','moisture_content_percent','calorific_value_kcal_per_kg','analysis_date','lab_reference'])
+                },
+                {
+                    name: 'Reclamation_Plans',
+                    pg_table: 'reclamation_plans',
+                    dataset: 'Upstream_Coal',
+                    is_attach: false,
+                    fields: mkFields(['reclamation_id','site_id','plan_status','reclamation_bond_amount','bond_held_by','planned_completion_date','land_use_post_reclamation'])
+                },
+                // --- Mid_Downstream_Coal Tables ---
+                {
+                    name: 'Coal_Imports',
+                    pg_table: 'coal_imports',
+                    dataset: 'Mid_Downstream_Coal',
+                    is_attach: false,
+                    fields: mkFields(['import_id','entity_id','country_of_origin','port_of_entry','quantity_tons','transport_mode','destination_facility_id','import_date'])
+                },
+                {
+                    name: 'Coal_Quantities_Ledger',
+                    pg_table: 'coal_quantities_ledger',
+                    dataset: 'Mid_Downstream_Coal',
+                    is_attach: false,
+                    fields: mkFields(['reporting_period_start','reporting_period_end','utilisation_facility_id','storage_facility_id','opening_stock_tons','quantity_received_tons','quantity_consumed_tons','closing_stock_tons','verification_status'])
+                },
+                {
+                    name: 'Transport_Orders',
+                    pg_table: 'transport_orders',
+                    dataset: 'Mid_Downstream_Coal',
+                    is_attach: false,
+                    fields: mkFields(['order_number','source_terminal_id','destination_sales_point_id','product_type','ordered_volume','status','priority'])
+                },
+                {
+                    name: 'OHS_Performance_Incidents',
+                    pg_table: 'ohs_performance_incidents',
+                    dataset: 'Mid_Downstream_Coal',
+                    is_attach: false,
+                    fields: mkFields(['ohs_record_id','asset_type','asset_id','record_type','lost_time_injuries','fatalities','ppe_compliance_pct','resolution_status','record_date'])
+                },
+                // --- Entities, Licensing & Royalties ---
+                {
+                    name: 'Coal_Entities',
+                    pg_table: 'coal_entities',
+                    dataset: 'Entities_Licensing_Royalties',
+                    is_attach: false,
+                    fields: mkFields(['entity_id','entity_name','entity_type','registration_no','kra_pin','county','contact_email','contact_phone','compliance_status'])
+                },
+                {
+                    name: 'Mid_Downstream_Coal_LicencesandPermits',
+                    pg_table: 'mid_downstream_coal_licencesandpermits',
+                    dataset: 'Entities_Licensing_Royalties',
+                    is_attach: false,
+                    fields: mkFields(['permit_id','entity_id','permit_type','associated_asset_id','issue_date','expiry_date','status'])
+                },
+                {
+                    name: 'Royalty_and_Tax_Payments',
+                    pg_table: 'royalty_and_tax_payments',
+                    dataset: 'Entities_Licensing_Royalties',
+                    is_attach: false,
+                    fields: mkFields(['payment_id','entity_id','payment_type','amount_due_ksh','amount_paid_ksh','due_date','payment_date','payment_status'])
+                },
+                // --- Compliance ---
+                {
+                    name: 'Environmental_Compliance_in_Coal_Operations',
+                    pg_table: 'environmental_compliance_in_coal_operations',
+                    dataset: 'Compliance_Incidents_Enforcement',
+                    is_attach: false,
+                    fields: mkFields(['compliance_id','site_id','parameter','actual_value','regulatory_limit','compliance_status','inspection_date'])
+                }
+            ]
+        };
+
+        let EPRA_MASTER_METADATA = {
+            feature_classes: [...EPRA_DEFAULT_SCHEMA.feature_classes],
+            tables: [...EPRA_DEFAULT_SCHEMA.tables],
+            domains: {}
+        };
+
+        const EPRA_CATALOG = {
+            feature_classes: [...EPRA_DEFAULT_SCHEMA.feature_classes],
+            tables: [...EPRA_DEFAULT_SCHEMA.tables],
+            domains: {}
+        };
+
+        const PG_TO_DB_KEY = {
+            coal_blocks: 'blocks',
+            coal_deposits: 'deposits',
+            truck_drivers: 'truckDrivers',
+            coal_mines: 'mines',
+            boreholes: 'boreholes',
+            coal_storage_facilities: 'storage',
+            coal_user_facilities: 'userFacs',
+            coal_waste_storage_facilities: 'wasteFacs',
+            ports_of_entry: 'ports',
+            environmental_monitoring: 'envMon',
+            environmental_compliance_in_coal_operations: 'compliance',
+            coal_incidents_reporting: 'incidents',
+            coal_enforcement: 'enforcement',
+            coal_entities: 'entities',
+            mid_downstream_coal_licencesandpermits: 'licences',
+            coal_imports: 'imports',
+            transport_orders: 'transportOrders',
+            coal_quality: 'coalQuality',
+            royalty_and_tax_payments: 'royalties',
+            reclamation_plans: 'reclamation'
+        };
+
+        function ensureDbKeysForCatalog() {
+            [...EPRA_CATALOG.feature_classes, ...EPRA_CATALOG.tables].forEach(item => {
+                const key = PG_TO_DB_KEY[item.pg_table] || item.pg_table;
+                if (!DB[key]) DB[key] = [];
+            });
+        }
+
+        const FC_COLORS = [
+            '#3b6e38','#7048e8','#1c7ed6','#f08c00','#845ef7','#1098ad','#e03131','#f76707',
+            '#003399','#0f766e','#d97706','#c8102e','#2563eb','#9333ea','#475569','#0d9488'
+        ];
+
+        // Build Dynamic Map Sidebar with EPRA Group Icons & Color-Coded Layer Icon Badges
+        function buildDynamicMapSidebar() {
+            const sidebar = document.getElementById('dynamicMapSidebar');
+            if (!sidebar) return;
+            const grouped = {};
+            EPRA_CATALOG.feature_classes.forEach((fc, idx) => {
+                const dsKey = fc.dataset || 'PostGIS_Spatial_Layers';
+                grouped[dsKey] = grouped[dsKey] || [];
+                grouped[dsKey].push({ ...fc, color: FC_COLORS[idx % FC_COLORS.length] });
+            });
+
+            if (!Object.keys(grouped).length) {
+                sidebar.innerHTML = `<div class="muted">No active spatial feature layers found in PostGIS.</div>`;
+                updateMapHud();
+                return;
+            }
+
+            sidebar.innerHTML = Object.entries(grouped).map(([dsName, items]) => `
+                <div class="fd-group-title">
+                    <span class="group-icon">${getGroupIcon(dsName)}</span>
+                    <span>${escapeHTML(dsName.replace(/_/g, ' '))} (${items.length})</span>
+                </div>
+                ${items.map(fc => {
+                    const key = PG_TO_DB_KEY[fc.pg_table] || fc.pg_table;
+                    const cnt = (DB[key] || []).length;
+                    const shapeCls = (fc.geom_type === 'Polygon' || fc.geom_type === 'MultiPolygon')
+                        ? 'polygon'
+                        : (fc.geom_type === 'Polyline' || fc.geom_type === 'LineString' || fc.geom_type === 'MultiLineString')
+                            ? 'line' : '';
+                    return `
+                        <div class="layer-toggle">
+                            <label>
+                                <input type="checkbox" class="dyn-layer-cb" data-pg="${escapeHTML(fc.pg_table)}" ${cnt > 0 ? 'checked' : ''}>
+                                <span class="layer-icon-badge ${shapeCls}" style="background:${fc.color};">
+                                    ${getLayerIcon(fc)}
+                                </span>
+                                <span class="layer-name" title="${escapeHTML(fc.name)} (${escapeHTML(fc.geom_type)})">${escapeHTML(fc.name.replace(/_/g, ' '))}</span>
+                            </label>
+                            <span id="dyn-cnt-${escapeHTML(fc.pg_table)}" class="badge info">${cnt}</span>
+                        </div>
+                    `;
+                }).join('')}
+            `).join('');
+
+            sidebar.querySelectorAll('.dyn-layer-cb').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    if (epraMap && mapReady) {
+                        const lid = `dyn-lyr-${e.target.dataset.pg}`;
+                        if (epraMap.getLayer(lid)) {
+                            epraMap.setLayoutProperty(lid, 'visibility', e.target.checked ? 'visible' : 'none');
+                        }
+                    }
+                    updateMapHud();
+                });
+            });
+            updateMapHud();
+        }
+
+        function resetDynamicMapSidebar() {
+            buildDynamicMapSidebar();
+            if (epraMap && mapReady) {
+                EPRA_CATALOG.feature_classes.forEach(fc => {
+                    const key = PG_TO_DB_KEY[fc.pg_table] || fc.pg_table;
+                    const visible = (DB[key] || []).length > 0 ? 'visible' : 'none';
+                    const lid = `dyn-lyr-${fc.pg_table}`;
+                    if (epraMap.getLayer(lid)) {
+                        epraMap.setLayoutProperty(lid, 'visibility', visible);
+                    }
+                });
+            }
+            updateMapHud();
+            showToast('Map sidebar reset to default layers.');
+        }
+
+        document.getElementById('resetSidebarBtn')?.addEventListener('click', resetDynamicMapSidebar);
+        document.getElementById('syncCatalogBtn')?.addEventListener('click', () => syncCatalogFromDatabase(true));
+
+        function getMergedUploadCatalog() {
+            const fcMap = new Map();
+            EPRA_DEFAULT_SCHEMA.feature_classes.forEach(fc => fcMap.set(fc.pg_table, { ...fc }));
+            EPRA_CATALOG.feature_classes.forEach(fc => {
+                const prev = fcMap.get(fc.pg_table);
+                fcMap.set(fc.pg_table, prev ? { ...prev, ...fc, fields: (fc.fields && fc.fields.length) ? fc.fields : prev.fields } : { ...fc });
+            });
+
+            const tbMap = new Map();
+            EPRA_DEFAULT_SCHEMA.tables.forEach(tb => tbMap.set(tb.pg_table, { ...tb }));
+            EPRA_CATALOG.tables.filter(t => !t.is_attach).forEach(tb => {
+                if (fcMap.has(tb.pg_table)) return;
+                const prev = tbMap.get(tb.pg_table);
+                tbMap.set(tb.pg_table, prev ? { ...prev, ...tb, fields: (tb.fields && tb.fields.length) ? tb.fields : prev.fields } : { ...tb });
+            });
+
+            return {
+                feature_classes: [...fcMap.values()],
+                tables: [...tbMap.values()]
+            };
+        }
+
+        function populateAllUploadTargets() {
+            const sel = document.getElementById('uploadTarget');
+            if (!sel) return;
+            const currentVal = sel.value;
+            const merged = getMergedUploadCatalog();
+
+            const isUpstream = (item) =>
+                String(item.dataset || '').toLowerCase().includes('upstream') ||
+                ['coal_blocks', 'coal_deposits', 'coal_mines', 'boreholes', 'coal_quality', 'reclamation_plans'].includes(item.pg_table);
+
+            const upstreamFcs = merged.feature_classes.filter(isUpstream);
+            const upstreamTbs = merged.tables.filter(isUpstream);
+            const otherFcs    = merged.feature_classes.filter(fc => !isUpstream(fc));
+            const otherTbs    = merged.tables.filter(tb => !isUpstream(tb));
+
+            const renderFcOpt = fc =>
+                `<option value="${escapeHTML(fc.pg_table)}">${escapeHTML(fc.name.replace(/_/g, ' '))} (${escapeHTML(fc.geom_type)})</option>`;
+            const renderTbOpt = tb =>
+                `<option value="${escapeHTML(tb.pg_table)}">${escapeHTML(tb.name.replace(/_/g, ' '))} (Table)</option>`;
+
+            sel.innerHTML = `
+                <optgroup label="Upstream Coal — Spatial Layers (${upstreamFcs.length})">${upstreamFcs.map(renderFcOpt).join('')}</optgroup>
+                <optgroup label="Upstream Coal — Lab &amp; Reclamation Tables (${upstreamTbs.length})">${upstreamTbs.map(renderTbOpt).join('')}</optgroup>
+                <optgroup label="Mid/Downstream &amp; Compliance — Spatial Layers (${otherFcs.length})">${otherFcs.map(renderFcOpt).join('')}</optgroup>
+                <optgroup label="Mid/Downstream, Licensing &amp; Compliance Tables (${otherTbs.length})">${otherTbs.map(renderTbOpt).join('')}</optgroup>
+            `;
+
+            if (currentVal && [...sel.options].some(o => o.value === currentVal)) {
+                sel.value = currentVal;
+            }
+        }
+
+        function generateCsvTemplateForPgTable(pgTable) {
+            const merged = getMergedUploadCatalog();
+            const item = merged.feature_classes.find(x => x.pg_table === pgTable)
+                      || merged.tables.find(x => x.pg_table === pgTable);
+            if (!item) return '';
+            const cols = (item.fields || []).map(f => f.name);
+            if (item.geom_type && !cols.includes('longitude')) cols.push('longitude', 'latitude');
+            return cols.join(',') + '\n';
+        }
+
+        document.getElementById('dlTemplateBtn').onclick = () => {
+            const pg = document.getElementById('uploadTarget').value;
+            const csv = generateCsvTemplateForPgTable(pg);
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = `epra_${pg}_template.csv`;
+            a.click(); URL.revokeObjectURL(url);
+        };
+
+        function openUploadFor(pgTable) {
+            populateAllUploadTargets();
+            const sel = document.getElementById('uploadTarget');
+            if (sel) {
+                const aliasMap = { coal_importers: 'coal_imports' };
+                const resolved = aliasMap[pgTable] || pgTable;
+                if ([...sel.options].some(o => o.value === resolved)) {
+                    sel.value = resolved;
+                }
+            }
+            openModal('uploadModal');
+        }
+
+        function inferFeatureClassMeta(pgTable, sampleRows = [], hintMeta = {}) {
+            const known = EPRA_MASTER_METADATA.feature_classes.find(f => f.pg_table === pgTable);
+            if (known) return { ...known, ...hintMeta };
+
+            const sample = sampleRows[0] || {};
+            let geomType = hintMeta.geom_type || 'Point';
+            if (sample.geometry && sample.geometry.type) {
+                if (sample.geometry.type.includes('Polygon')) geomType = 'Polygon';
+                else if (sample.geometry.type.includes('Line')) geomType = 'Polyline';
+                else geomType = 'Point';
+            } else if (Array.isArray(sample.coords)) {
+                geomType = 'Polygon';
+            }
+
+            const ignoreKeys = new Set(['geometry', 'coords', 'geom', 'shape', 'wkb_geometry', 'gid', 'objectid', 'objectid_1']);
+            const fields = hintMeta.fields || Object.keys(sample)
+                .filter(k => !ignoreKeys.has(k.toLowerCase()))
+                .slice(0, 16)
+                .map(k => ({
+                    name: k,
+                    label: k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+                    type: typeof sample[k] === 'number' ? 'Double' : 'String',
+                    domain: null
+                }));
+
+            return {
+                name: hintMeta.name || pgTable.replace(/(^|_)(\w)/g, (_, s, c) => (s ? '_' : '') + c.toUpperCase()),
+                pg_table: pgTable,
+                dataset: hintMeta.dataset || 'PostGIS_Spatial_Layers',
+                geom_type: geomType,
+                z_aware: Boolean(hintMeta.z_aware),
+                fields
+            };
+        }
+
+        async function loadEpraMetadata() {
+            const endpoints = ['/api/epra/metadata', '/api/epra/catalog', '/api/epra/layers'];
+            for (const endpoint of endpoints) {
+                try {
+                    const response = await fetch(`${API_BASE}${endpoint}`);
+                    const ctype = response.headers.get('content-type') || '';
+                    if (!response.ok || !ctype.includes('application/json')) continue;
+
+                    const raw = await response.json();
+                    const featureClasses = Array.isArray(raw)
+                        ? raw
+                        : (raw.feature_classes || raw.layers || []);
+                    const tables = Array.isArray(raw.tables) ? raw.tables : [];
+                    const domains = (raw.domains && typeof raw.domains === 'object') ? raw.domains : {};
+
+                    EPRA_MASTER_METADATA = {
+                        feature_classes: featureClasses.map(fc =>
+                            typeof fc === 'string'
+                                ? inferFeatureClassMeta(fc)
+                                : inferFeatureClassMeta(fc.pg_table || fc.table_name || fc.name, [], fc)
+                        ),
+                        tables: tables.map(tb => ({
+                            name: tb.name || tb.pg_table.replace(/(^|_)(\w)/g, (_, s, c) => (s ? '_' : '') + c.toUpperCase()),
+                            pg_table: tb.pg_table,
+                            is_attach: Boolean(tb.is_attach || tb.pg_table?.endsWith('__attach')),
+                            fields: tb.fields || []
+                        })),
+                        domains
+                    };
+                    return { metadata: EPRA_MASTER_METADATA, connected: true };
+                } catch (_) {}
+            }
+            return { metadata: EPRA_MASTER_METADATA, connected: false };
+        }
+
+        async function refreshSingleDataset(pgTable) {
+            try {
+                const res = await fetch(`${API_BASE}/api/epra/dataset/${pgTable}`);
+                if (!res.ok) return syncCatalogFromDatabase(false);
+                const rows = await res.json();
+                if (Array.isArray(rows)) {
+                    const dbKey = PG_TO_DB_KEY[pgTable] || pgTable;
+                    DB[dbKey] = rows;
+                }
+                renderOverview();
+                renderTables();
+                if (epraMap && mapReady) {
+                    const fc = EPRA_CATALOG.feature_classes.find(f => f.pg_table === pgTable);
+                    const src = epraMap.getSource(`dyn-src-${pgTable}`);
+                    if (fc && src) src.setData(buildFeatureCollectionForFc(fc));
+                }
+                updateMapHud('ok', 'Live', `Synced ${new Date().toLocaleTimeString()}`);
+            } catch (_) {
+                return syncCatalogFromDatabase(false);
+            }
+        }
+
+        async function syncCatalogFromDatabase(notify = false) {
+            updateMapHud('conn', 'Syncing…', 'Querying PostGIS catalog…');
+            try {
+                const { metadata, connected } = await loadEpraMetadata();
+                if (!connected) {
+                    const heroSub = document.getElementById('heroCatalogSummary');
+                    if (heroSub) {
+                        heroSub.innerHTML = `<span style="color:#fef3c7; font-weight:600;">PostgreSQL API Offline (${escapeHTML(API_BASE)})</span> &middot; Start the backend server to query and write records to <strong>epra_coal_gdb</strong>.`;
+                    }
+                    updateMapHud('err', 'Offline', `API unreachable (${API_BASE})`);
+                    if (notify) {
+                        showToast(`Cannot reach PostgreSQL API at ${API_BASE}.`, true);
+                    }
+                    return;
+                }
+
+                const verifiedFeatureClasses = [];
+                await Promise.all(metadata.feature_classes.map(async (fc) => {
+                    try {
+                        const res = await fetch(`${API_BASE}/api/epra/dataset/${fc.pg_table}`);
+                        if (!res.ok) return;
+                        const rows = await res.json();
+                        if (Array.isArray(rows)) {
+                            const resolvedFc = inferFeatureClassMeta(fc.pg_table, rows, fc);
+                            verifiedFeatureClasses.push(resolvedFc);
+                            const dbKey = PG_TO_DB_KEY[fc.pg_table] || fc.pg_table;
+                            DB[dbKey] = rows;
+                        }
+                    } catch (_) {}
+                }));
+
+                const metaOrder = metadata.feature_classes.map(f => f.pg_table);
+                verifiedFeatureClasses.sort((a, b) => {
+                    const ia = metaOrder.indexOf(a.pg_table);
+                    const ib = metaOrder.indexOf(b.pg_table);
+                    return (ia === -1 ? 9999 : ia) - (ib === -1 ? 9999 : ib);
+                });
+
+                const verifiedTables = [];
+                await Promise.all(metadata.tables.map(async (tb) => {
+                    if (tb.is_attach) return;
+                    try {
+                        const res = await fetch(`${API_BASE}/api/epra/dataset/${tb.pg_table}`);
+                        if (!res.ok) return;
+                        const rows = await res.json();
+                        if (Array.isArray(rows)) {
+                            verifiedTables.push(tb);
+                            const dbKey = PG_TO_DB_KEY[tb.pg_table] || tb.pg_table;
+                            DB[dbKey] = rows;
+                        }
+                    } catch (_) {}
+                }));
+
+                EPRA_CATALOG.feature_classes = verifiedFeatureClasses.length > 0
+                    ? verifiedFeatureClasses
+                    : metadata.feature_classes;
+                EPRA_CATALOG.tables = verifiedTables.length > 0
+                    ? verifiedTables
+                    : metadata.tables;
+                EPRA_CATALOG.domains = metadata.domains || {};
+
+            document.addEventListener('DOMContentLoaded', () => {
+                ensureDbKeysForCatalog();
+                populateAllUploadTargets();
+                buildDynamicMapSidebar();
+                renderOverview();
+                renderTables();
+                syncCatalogFromDatabase(false);
+        });
+
+                const dsCount = new Set(EPRA_CATALOG.feature_classes.map(f => f.dataset)).size;
+                const domainCount = Object.keys(EPRA_CATALOG.domains).length;
+                const heroSub = document.getElementById('heroCatalogSummary');
+                if (heroSub) {
+                    heroSub.innerHTML = `Synchronized dynamically with <strong>epra_coal_gdb</strong> (${dsCount} PostGIS Dataset(s), ${EPRA_CATALOG.feature_classes.length} Feature Layers, ${EPRA_CATALOG.tables.length} Regulatory Tables${domainCount ? `, ${domainCount} Domains` : ''}). Track reserves, borehole quality, licences, royalties, transport orders, environmental monitoring, incidents, and enforcement actions.`;
+                }
+                updateMapHud('ok', 'Live', `Synced ${new Date().toLocaleTimeString()}`);
+                if (notify) {
+                    showToast(`Synced ${EPRA_CATALOG.feature_classes.length} spatial layers & ${EPRA_CATALOG.tables.length} tables from PostGIS.`);
+                }
+            } catch (err) {
+                console.error('PostGIS metadata sync error:', err);
+                updateMapHud('err', 'Sync error', err.message);
+                if (notify) {
+                    showToast(`PostGIS sync error: ${err.message}`, true);
+                }
+            }
+        }
+
+        document.getElementById('filterDevStatus')?.addEventListener('change', renderTables);
+        document.getElementById('filterUserFacType')?.addEventListener('change', renderTables);
+        document.getElementById('cmpDate').value = new Date().toISOString().slice(0, 10);
+
+        ensureDbKeysForCatalog();
+        populateAllUploadTargets();
+        buildDynamicMapSidebar();
+        renderOverview();
+        renderTables();
+        syncCatalogFromDatabase(false);
+    </script>
+</body>
+</html>
