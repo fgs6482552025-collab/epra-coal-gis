@@ -47,9 +47,9 @@
         <section id="view-overview">
             <div class="hero-card">
                 <div>
-                    <h2>EPRA Coal Section — Integrated Geodatabase &amp; Inspection Command</h2>
+                    <h2>EPRA Coal Geodatabase &amp; Inspection Portal</h2>
                     <p id="heroCatalogSummary">
-                        Synchronizing dynamically with <strong>epra_coal_gdb</strong> (PostGIS Feature Layers, Regulatory Tables &amp; Coded Value Domains). Track reserves, borehole quality, licences, royalties, transport orders, environmental monitoring, incidents, and enforcement actions.
+                        Track reserves, borehole quality, licences, royalties, transport orders, environmental monitoring, incidents, and enforcement actions.
                     </p>
                 </div>
                 <div class="hero-actions">
@@ -265,12 +265,12 @@
             </div>
         </section>
 
-        <!-- ==================== 4. MID & DOWNSTREAM (STATUTORY CATEGORIES a–h) ==================== -->
+        <!-- ==================== 4. MID & DOWNSTREAM ==================== -->
         <section id="view-downstream" class="view-hidden">
             <div class="grid-2">
                 <div class="panel">
                     <div class="panel-head">
-                        <h3>(a) Coal Importers &amp; Suppliers</h3>
+                        <h3>Coal Importers &amp; Suppliers</h3>
                         <div class="filter-row">
                             <button type="button" class="btn btn-primary" onclick="openModal('importModal')">+ Log Coal Import</button>
                             <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_importers')">&#8679; Upload</button>
@@ -288,7 +288,7 @@
 
                 <div class="panel">
                     <div class="panel-head">
-                        <h3>(b) Transporters &amp; Transportation Routes</h3>
+                        <h3>Transporters &amp; Transportation Routes</h3>
                         <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_transportation_routes')">&#8679; Upload Routes</button>
                     </div>
                     <div class="table-wrap">
@@ -305,7 +305,7 @@
             <div class="grid-2">
                 <div class="panel">
                     <div class="panel-head">
-                        <h3>(c) Coal Storage Facilities &amp; Capacities</h3>
+                        <h3>Coal Storage Facilities &amp; Capacities</h3>
                         <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_storage_facilities')">&#8679; Upload Storage</button>
                     </div>
                     <div class="table-wrap">
@@ -320,7 +320,7 @@
 
                 <div class="panel">
                     <div class="panel-head">
-                        <h3>(d) Processing &amp; Value Addition Facilities</h3>
+                        <h3>Processing &amp; Value Addition Facilities</h3>
                         <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_processing_facilities')">&#8679; Upload Processing</button>
                     </div>
                     <div class="table-wrap">
@@ -336,17 +336,17 @@
 
             <div class="panel">
                 <div class="panel-head">
-                    <h3>(e) Coal Utilisation Facilities &amp; Installed Capacities</h3>
+                    <h3>Coal Utilisation Facilities &amp; Installed Capacities</h3>
                     <div class="filter-row">
                         <select id="filterUserFacType">
                             <option value="all">All Facility Types</option>
-                            <option value="Cement">Cement (CM_001)</option>
-                            <option value="Steel">Steel (ST_001)</option>
-                            <option value="Ceramics">Ceramics (CR_001)</option>
-                            <option value="Electricity">Electricity (010_EL)</option>
-                            <option value="Glass">Glass (GL_0G1)</option>
-                            <option value="Salt">Salt (CH_0SA2)</option>
-                            <option value="Lime">Lime (CH_0L3)</option>
+                            <option value="Cement">Cement </option>
+                            <option value="Steel">Steel </option>
+                            <option value="Ceramics">Ceramics</option>
+                            <option value="Electricity">Electricity </option>
+                            <option value="Glass">Glass </option>
+                            <option value="Salt">Salt </option>
+                            <option value="Lime">Lime </option>
                         </select>
                         <button type="button" class="btn btn-primary" onclick="openModal('userFacilityModal')">+ Add User Facility</button>
                     </div>
@@ -367,7 +367,7 @@
             <div class="grid-2">
                 <div class="panel">
                     <div class="panel-head">
-                        <h3>(f) Coal Quantities Received &amp; Consumed</h3>
+                        <h3>Coal Quantities Received &amp; Consumed</h3>
                         <button type="button" class="btn btn-outline" onclick="openUploadFor('coal_quantities_ledger')">&#8679; Upload Ledger</button>
                     </div>
                     <div class="table-wrap">
@@ -382,7 +382,7 @@
 
                 <div class="panel">
                     <div class="panel-head">
-                        <h3>(g) Coal Quality &amp; Characteristics &middot; (h) OHS Performance</h3>
+                        <h3>Coal Quality &amp; Characteristics &middot; OHS Performance</h3>
                         <div class="filter-row">
                             <button type="button" class="btn btn-outline" onclick="openUploadFor('ohs_performance_incidents')">&#8679; Upload OHS</button>
                             <button type="button" class="btn btn-amber" onclick="switchTab('compliance')">View Env. &amp; Incidents &rarr;</button>
@@ -489,7 +489,7 @@
         <!-- ==================== 7. EPRA BRIEF REPORT ==================== -->
         <section id="view-report" class="view-hidden">
             <div class="panel-head no-print">
-                <h3>EPRA Coal Section — Regulatory Synthesis Brief</h3>
+                <h3>EPRA Coal Section Regulatory Brief</h3>
                 <button type="button" class="btn btn-primary" onclick="window.print()">Print / Save as PDF</button>
             </div>
             <div class="panel" id="reportBody"></div>
@@ -770,7 +770,7 @@ window.addEventListener('error', (e) => {
         setTimeout(() => { t.style.display = 'none'; }, 5000);
     }
 });
-        // Resolve backend API origin even when HTML is opened via file:// or a static preview port
+        // Backend API//
         const urlParams = new URLSearchParams(window.location.search);
         const isLocalAltPort = ['localhost', '127.0.0.1'].includes(window.location.hostname) && window.location.port !== '8090';
         const API_BASE = urlParams.get('api')
@@ -904,7 +904,7 @@ window.addEventListener('error', (e) => {
             setTimeout(() => { el.style.display = 'none'; }, isError ? 5500 : 3200);
         }
 
-        // Strict PostgreSQL persistence helper
+        // PostgreSQL persistence helper
         async function postToPostgres(endpoint, payload, submitBtn) {
             const origText = submitBtn ? submitBtn.textContent : '';
             if (submitBtn) {
@@ -1742,10 +1742,9 @@ window.addEventListener('error', (e) => {
         }
 
         /* =====================================================================
-           BUILT-IN EPRA SCHEMA DEFAULTS & DYNAMIC POSTGIS CATALOG DISCOVERY
+           EPRA SCHEMA POSTGIS CATALOG DISCOVERY
            Ensures all Upstream_Coal, Mid/Downstream, Licensing & Compliance
-           targets are always available for upload and CSV templates even before
-           or without full /api/epra/metadata introspection.
+           targets are always available for upload and CSV templates.
            ===================================================================== */
         const mkFields = (cols) => cols.map(c => ({
             name: c,
@@ -1779,7 +1778,7 @@ window.addEventListener('error', (e) => {
                     fields: mkFields(['mine_id','site_id','mine_name','block_id','deposit_id','entity_id','mining_method','annual_production_tons','mine_status','commissioning_date'])
                 },
                 {
-                    name: 'Boreholes',
+                    name: 'Wells',
                     pg_table: 'boreholes',
                     dataset: 'Upstream_Coal',
                     geom_type: 'Point',
@@ -1953,7 +1952,7 @@ window.addEventListener('error', (e) => {
             coal_deposits: 'deposits',
             truck_drivers: 'truckDrivers',
             coal_mines: 'mines',
-            boreholes: 'boreholes',
+            Wells: 'boreholes',
             coal_storage_facilities: 'storage',
             coal_user_facilities: 'userFacs',
             coal_waste_storage_facilities: 'wasteFacs',
@@ -2090,7 +2089,7 @@ window.addEventListener('error', (e) => {
 
             const isUpstream = (item) =>
                 String(item.dataset || '').toLowerCase().includes('upstream') ||
-                ['coal_blocks', 'coal_deposits', 'coal_mines', 'boreholes', 'coal_quality', 'reclamation_plans'].includes(item.pg_table);
+                ['coal_blocks', 'coal_deposits', 'coal_mines', 'wells', 'coal_quality', 'reclamation_plans'].includes(item.pg_table);
 
             const upstreamFcs = merged.feature_classes.filter(isUpstream);
             const upstreamTbs = merged.tables.filter(isUpstream);
